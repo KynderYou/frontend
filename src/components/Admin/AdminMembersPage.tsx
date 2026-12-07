@@ -186,7 +186,7 @@ export function AdminMembersPage({ onOpenMobileMenu, onOpenProfile, onNavigate }
       <section className="page-section">
         <div className="page-header">
           <div className="page-title-block" style={{ minWidth: 0, flex: 1 }}>
-            <h1 className="page-title" style={{ margin: 0, color: theme['text-primary'] }}>Member Accounts</h1>
+            <h1 className="page-title" style={{ margin: 0, color: theme['text-primary'] }}>Associate Master</h1>
           </div>
         </div>
         <div className="admin-members-layout" style={{ display: 'grid', gap: spacing[5] }}>
@@ -240,7 +240,7 @@ export function AdminMembersPage({ onOpenMobileMenu, onOpenProfile, onNavigate }
               color: theme['text-primary'],
             }}
           >
-            Member Accounts
+            Associate Master
           </h1>
           <p className="page-subtitle" style={{ margin: '8px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
             Admin registers membership, mentorship, and visibility · members fill the rest on profile

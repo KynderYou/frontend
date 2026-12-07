@@ -8,7 +8,7 @@ type AdminMembershipBillingFieldsProps = {
   onChange: (next: AdminMembershipFormState) => void;
   /** Active Rights Master tiers — drives subscription options + billing %. */
   rightsTiers?: RightsTierOption[];
-  counselorMode?: boolean;
+  consultantMode?: boolean;
   mentorRequired?: boolean;
   mlaMode?: boolean;
   mlaTypeRequired?: boolean;
@@ -19,12 +19,12 @@ export function AdminMembershipBillingFields({
   mentors,
   onChange,
   rightsTiers = [],
-  counselorMode = false,
+  consultantMode = false,
   mentorRequired = false,
   mlaMode = false,
   mlaTypeRequired = false,
 }: AdminMembershipBillingFieldsProps) {
-  const needsMentor = counselorMode || mentorRequired;
+  const needsMentor = consultantMode || mentorRequired;
   const tierNames =
     rightsTiers.length > 0 ? rightsTiers.map((t) => t.name) : subscriptionTierOptions;
   const update = <K extends keyof AdminMembershipFormState>(key: K, value: AdminMembershipFormState[K]) => {
@@ -43,8 +43,8 @@ export function AdminMembershipBillingFields({
     <div className="admin-form-section">
       <h3 className="admin-form-section-title">Membership &amp; billing</h3>
       <p className="admin-form-section-sub">
-        {counselorMode
-          ? 'Counselor scans go to this mentor for QC check and export, and are billed to the mentor'
+        {consultantMode
+          ? 'Consultant scans are billed to this mentor'
           : 'Subscription and billing % come from Rights Master · member cannot edit these on profile'}
       </p>
       <div className="admin-create-grid">
@@ -119,7 +119,7 @@ export function AdminMembershipBillingFields({
             onChange={(e) => update('expiryDate', e.target.value)}
           />
         </label>
-        {!counselorMode ? (
+        {!consultantMode ? (
           <label className="form-field">
             <span className="form-label">Opening balance</span>
             <input

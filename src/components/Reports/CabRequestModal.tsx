@@ -26,7 +26,7 @@ function clock(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-/** MLA records a voice note asking their mentor for CAB inputs on one scan. */
+/** MLA records a voice note asking their mentor for CAS inputs on one scan. */
 export function CabRequestModal({ record, onClose, onSend }: CabRequestModalProps) {
   const [recording, setRecording] = useState<Recording | null>(null);
   const [isRecording, setIsRecording] = useState(false);
@@ -144,7 +144,7 @@ export function CabRequestModal({ record, onClose, onSend }: CabRequestModalProp
         <div className="modal-header">
           <div>
             <h2 id="cab-request-title" className="modal-title">
-              Request CAB
+              Request CAS
             </h2>
             <p className="modal-subtitle">
               Scan {record.scanId} · {record.details.name || 'Client'}

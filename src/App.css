@@ -3046,6 +3046,11 @@ div.mentor-picker-row {
   color: var(--color-text-primary, #212529);
 }
 
+.form-required {
+  color: #e03131;
+  margin-left: 2px;
+}
+
 .form-input,
 .form-select,
 .form-textarea {
@@ -4642,16 +4647,17 @@ div.mentor-picker-row {
   text-align: left;
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--color-text-muted, #adb5bd);
-  padding: 10px 12px;
+  /* Tight columns so every field fits in one glance. */
+  padding: 8px 8px;
   border-bottom: 1px solid var(--color-divider, #e9ecef);
   white-space: nowrap;
 }
 
 .scans-table td {
-  padding: 14px 12px;
+  padding: 10px 8px;
   border-bottom: 1px solid var(--color-divider, #e9ecef);
   color: var(--color-text-primary, #212529);
   vertical-align: middle;
@@ -4674,7 +4680,7 @@ div.mentor-picker-row {
 .scans-table td[data-label='Debit'],
 .scans-table td[data-label='AI Report'],
 .scans-table td[data-label='Upgrade'],
-.scans-table td[data-label='CAB'],
+.scans-table td[data-label='CAS'],
 .scans-table td[data-label='Assign'],
 .scans-table td[data-label='Delete Scan'] {
   text-align: center;
@@ -6721,7 +6727,7 @@ div.mentor-picker-row {
 .reports-table td[data-label='Download'],
 .reports-table td[data-label='AI Report'],
 .reports-table td[data-label='Upgrade'],
-.reports-table td[data-label='CAB'],
+.reports-table td[data-label='CAS'],
 .reports-table td[data-label='Delete Scan'] {
   width: 1%;
   white-space: nowrap;
@@ -7193,7 +7199,7 @@ div.mentor-picker-row {
   .reports-table td[data-label='Download'] .scans-action-btn,
   .reports-table td[data-label='AI Report'] .scans-action-btn,
   .reports-table td[data-label='Upgrade'] .scans-action-btn,
-  .reports-table td[data-label='CAB'] .scans-action-btn,
+  .reports-table td[data-label='CAS'] .scans-action-btn,
   .reports-table td[data-label='Delete Scan'] .scans-action-btn {
     min-width: 88px;
   }
@@ -8931,43 +8937,6 @@ div.mentor-picker-row {
   color: var(--color-text-muted, #868e96);
 }
 
-.modal-panel.qc-consent-modal {
-  width: min(620px, calc(100vw - 32px));
-  max-height: 94vh;
-}
-
-.qc-consent-modal .modal-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 24px;
-  overflow: hidden;
-}
-
-.qc-consent-frame {
-  flex: 1 1 auto;
-  min-height: 200px;
-  overflow: auto;
-  border-radius: 14px;
-  border: 1px solid var(--color-divider, #e9ecef);
-  background: var(--color-bg-muted, #f6f7f9);
-  padding: 8px;
-}
-
-.qc-consent-frame img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 8px;
-}
-
-.qc-consent-missing {
-  margin: 0;
-  font-size: 14px;
-  color: var(--color-text-muted, #8a909a);
-  text-align: center;
-}
-
 .qc-consent-agree {
   display: flex;
   flex-shrink: 0;
@@ -9312,5 +9281,50 @@ div.mentor-picker-row {
 @media (max-width: 640px) {
   .status-master-modal .modal-body {
     grid-template-columns: 1fr !important;
+  }
+}
+
+/* ─── My Wallet ─────────────────────────────────────────────────────────── */
+.wallet-form-grid {
+  display: grid;
+  grid-template-columns: minmax(150px, auto) minmax(120px, 180px) minmax(200px, 1fr) auto;
+  gap: 16px;
+  align-items: end;
+}
+
+.wallet-side-toggle {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--color-bg-muted, #f1f3f5);
+  gap: 4px;
+}
+
+.wallet-side-btn {
+  height: 36px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-secondary, #495057);
+  cursor: pointer;
+}
+
+.wallet-side-btn.is-credit.is-active {
+  background: #2b8a3e;
+  color: #fff;
+}
+
+.wallet-side-btn.is-debit.is-active {
+  background: #e03131;
+  color: #fff;
+}
+
+@media (max-width: 860px) {
+  .wallet-form-grid {
+    grid-template-columns: 1fr;
   }
 }

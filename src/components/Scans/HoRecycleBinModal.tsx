@@ -28,9 +28,9 @@ type HoRecycleBinModalProps = {
 type SheetState = { item: RecycleBinScan; images: ScanImage[]; loading: boolean };
 
 function formatDebitedOn(iso: string | null): string {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
+  if (Number.isNaN(date.getTime())) return '-';
   return date.toLocaleString('en-IN', {
     day: '2-digit',
     month: 'short',
@@ -287,10 +287,10 @@ export function HoRecycleBinModal({ open, onClose, onCountChange }: HoRecycleBin
                           <td data-label="Scan Id">{item.scan_code}</td>
                           <td data-label="Name">{item.name}</td>
                           <td data-label="Age / Gender">
-                            {[item.age, item.gender].filter(Boolean).join(' / ') || '—'}
+                            {[item.age, item.gender].filter(Boolean).join(' / ') || '-'}
                           </td>
-                          <td data-label="Phone">{item.phone || '—'}</td>
-                          <td data-label="Client Type">{item.client_type || '—'}</td>
+                          <td data-label="Phone">{item.phone || '-'}</td>
+                          <td data-label="Client Type">{item.client_type || '-'}</td>
                           <td data-label="Scan By">{item.scan_by}</td>
                           <td data-label="Debited On">{formatDebitedOn(item.billed_at)}</td>
                           <td data-label="Images" className="col-center">

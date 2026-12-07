@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ApiError, getCabState, getMe, reviewCabFeedback } from '../../api';
-import type { CabStateApi } from '../../api/types';
+import { ApiError, debitCas, getCasRequests } from '../../api';
+import type { CasRowApi } from '../../api/types';
 import { colors, radius, spacing, typography } from '../../styles/theme';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { EmptyState } from '../common/EmptyState';
@@ -9,14 +9,12 @@ import { SkeletonCabPage } from '../common/Skeleton';
 import { TablePager } from '../common/TablePager';
 import { useToast } from '../common/ToastProvider';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import { useProtectedFile } from '../../hooks/useProtectedFile';
 import { NotificationButton } from '../Layout/NotificationButton';
 import { ProfileAvatarButton } from '../Layout/ProfileAvatarButton';
-import { mapCabState } from './cabApiMapper';
-import type { CabFeedback, CabFeedbackStatus } from './cabData';
-import { isAdminRole, isSuperAdminRole } from '../../utils/roles';
 
 const theme = colors.light;
-const CAB_PAGE_SIZE = 12;
+const CAS_PAGE_SIZE = 12;
 
 type MisCabPageProps = {
   onOpenMobileMenu?: () => void;
@@ -26,120 +24,86 @@ type MisCabPageProps = {
   onClearInitialScan?: () => void;
 };
 
-function statusStyles(status: CabFeedbackStatus) {
-  if (status === 'Approved') return { color: theme.success, background: theme['success-bg'] };
-  if (status === 'Rejected') return { color: theme.error, background: theme['error-bg'] };
-  return { color: theme.warning, background: theme['warning-bg'] };
+function errorDetail(err: unknown, fallback: string): string {
+  const detail = err instanceof ApiError ? (err.body as { detail?: unknown } | null)?.detail : null;
+  return typeof detail === 'string' ? detail : fallback;
 }
 
-function statusLabel(row: CabFeedback) {
-  if (row.status === 'Approved') return row.mentorId != null ? `Credited · ${row.creditAmount}` : 'Approved';
-  if (row.status === 'Rejected') return 'Rejected';
-  return 'Awaiting admin approval';
-}
-
-function Stars({ rating }: { rating: number }) {
+function ReportLink({ path }: { path: string }) {
+  const src = useProtectedFile(path);
+  if (!src) return <span className="mis-cab-meta">Loading report…</span>;
   return (
-    <span className="mis-cab-stars" aria-label={`${rating} of 5 stars`}>
-      {[1, 2, 3, 4, 5].map((value) => (
-        <span key={value} className={value <= rating ? 'is-on' : undefined}>
-          ★
-        </span>
-      ))}
-    </span>
+    <a className="scans-table-link" href={src} target="_blank" rel="noopener noreferrer">
+      Open report
+    </a>
   );
 }
 
-export function MisCabPage({
-  onOpenMobileMenu,
-  onOpenProfile,
-  initialScanCode = null,
-  onClearInitialScan,
-}: MisCabPageProps) {
+/** CAS: requested X reports. The mentor shares inputs offline, then debits head office; the row then leaves. */
+export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, onClearInitialScan }: MisCabPageProps) {
   const { showSuccess, showError } = useToast();
-  const [isAdmin, setIsAdmin] = useState(false);
-  /** Super Admin (H.O) only sees status; the admin above the member approves. */
-  const [canReview, setCanReview] = useState(false);
-  const [feedback, setFeedback] = useState<CabFeedback[]>([]);
-  const [companyBalance, setCompanyBalance] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [approvingRow, setApprovingRow] = useState<CabFeedback | null>(null);
+  const [rows, setRows] = useState<CasRowApi[]>([]);
+  const [canDebit, setCanDebit] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [query, setQuery] = useState(initialScanCode ?? '');
-
-  useEffect(() => {
-    if (initialScanCode) onClearInitialScan?.();
-  }, [initialScanCode, onClearInitialScan]);
-
-  const applyState = useCallback((state: CabStateApi) => {
-    const mapped = mapCabState(state);
-    setFeedback(mapped.feedback);
-    setCompanyBalance(mapped.companyBalance);
-  }, []);
+  const [query, setQuery] = useState('');
+  const [debitRow, setDebitRow] = useState<CasRowApi | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const loadState = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const [member, state] = await Promise.all([getMe(signal), getCabState(signal)]);
-      setIsAdmin(isAdminRole(member.role));
-      setCanReview(isAdminRole(member.role) && !isSuperAdminRole(member.role));
-      applyState(state);
+      const state = await getCasRequests(signal);
+      setRows(state.rows);
+      setCanDebit(state.can_debit);
       setLoadError('');
-    } catch {
-      if (!signal?.aborted) setLoadError('Unable to load CAB feedback.');
+    } catch (err) {
+      if (!signal?.aborted) setLoadError(errorDetail(err, 'Unable to load CAS requests.'));
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [applyState]);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    loadState(controller.signal);
+    void loadState(controller.signal);
     return () => controller.abort();
   }, [loadState]);
 
+  useEffect(() => {
+    if (!initialScanCode) return;
+    setQuery(initialScanCode);
+    onClearInitialScan?.();
+  }, [initialScanCode, onClearInitialScan]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return feedback;
-    return feedback.filter(
-      (row) =>
-        row.scanCode.toLowerCase().includes(q) ||
-        row.clientName.toLowerCase().includes(q) ||
-        row.menteeName.toLowerCase().includes(q) ||
-        row.mentorName.toLowerCase().includes(q) ||
-        row.comments.toLowerCase().includes(q)
+    if (!q) return rows;
+    return rows.filter((row) =>
+      [row.scan_code, row.name, row.mentee_name].some((value) => value.toLowerCase().includes(q)),
     );
-  }, [feedback, query]);
+  }, [rows, query]);
+  const pagination = useClientPagination(filtered, CAS_PAGE_SIZE, query);
+  const offset = (pagination.page - 1) * pagination.pageSize;
 
-  const pagination = useClientPagination(filtered, CAB_PAGE_SIZE, query);
-  const pendingCount = feedback.filter((row) => row.status === 'Pending').length;
-
-  const handleReview = async (row: CabFeedback, approve: boolean) => {
-    if (busy) return;
-    const paysMentor = row.mentorId != null;
+  const confirmDebit = async () => {
+    if (!debitRow) return;
     setBusy(true);
     try {
-      applyState(await reviewCabFeedback(row.id, approve));
-      setApprovingRow(null);
-      showSuccess(
-        !approve
-          ? `Feedback for ${row.scanCode} rejected.`
-          : paysMentor
-            ? `${row.creditAmount} credited to ${row.mentorName}.`
-            : `Feedback for ${row.scanCode} approved.`,
-      );
+      const state = await debitCas(debitRow.scan_id);
+      setRows(state.rows);
+      showSuccess(`${debitRow.debit_amount} debited from head office and credited to your wallet.`);
+      setDebitRow(null);
     } catch (err) {
-      const detail = err instanceof ApiError ? (err.body as { detail?: unknown } | null)?.detail : null;
-      showError(typeof detail === 'string' ? detail : 'Unable to update CAB feedback.');
+      showError(errorDetail(err, 'Could not debit this CAS. Please try again.'));
     } finally {
       setBusy(false);
     }
   };
 
   const header = (
-    <div className="page-header">
-      <div className="page-title-block" style={{ minWidth: 0, flex: 1 }}>
+    <div className="page-header" style={{ marginBottom: spacing[6] }}>
+      <div>
         <h1
           className="page-title"
           style={{
@@ -151,14 +115,12 @@ export function MisCabPage({
             color: theme['text-primary'],
           }}
         >
-          MIS · CAB
+          MIS · CAS
         </h1>
         <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-          {canReview
-            ? 'MLA feedback on their mentors\' CAB inputs. Approving debits your ledger and credits the mentor.'
-            : isAdmin
-            ? 'CAB status across all admins. Each admin approves feedback for their own members.'
-            : 'Feedback on counselling audio bytes for your scans and mentees.'}
+          {canDebit
+            ? 'X reports your mentees requested CAS for. Share your inputs personally, then debit head office (5% GBP Adult · 10% GBP Basic · 20% Plus of MRP).'
+            : 'Open CAS requests. The mentor debits head office once they have shared their inputs.'}
         </p>
       </div>
       <div className="page-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -185,8 +147,9 @@ export function MisCabPage({
   if (loadError) {
     return (
       <section className="page-section trainees-page mis-cab-page">
-        <EmptyState title="Could not load CAB" description={loadError} />
-        <button type="button" className="btn-pill-secondary" style={{ marginTop: spacing[3] }} onClick={() => loadState()}>
+        {header}
+        <EmptyState title="Could not load CAS" description={loadError} />
+        <button type="button" className="btn-pill-secondary" style={{ marginTop: spacing[3] }} onClick={() => void loadState()}>
           Retry
         </button>
       </section>
@@ -197,11 +160,11 @@ export function MisCabPage({
     <section className="page-section trainees-page mis-cab-page">
       {header}
 
-      {feedback.length === 0 ? (
+      {rows.length === 0 ? (
         <div className="dash-card" style={{ padding: spacing[2] }}>
           <EmptyState
-            title="No CAB feedback yet"
-            description="When a mentee rates a CAB from My Reports, it will appear here."
+            title="No open CAS requests"
+            description="When a mentee upgrades an X report or records a CAS voice note, it appears here until the mentor debits it."
           />
         </div>
       ) : (
@@ -219,13 +182,9 @@ export function MisCabPage({
             }}
           >
             <div>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: theme['text-primary'] }}>CAB feedback</h2>
-              <p style={{ margin: '4px 0 0', fontSize: 14, color: theme['text-muted'] }}>
-                {filtered.length} feedback · {pendingCount} awaiting approval
-                {isAdmin && companyBalance ? ` · Company balance ${companyBalance}` : ''}
-              </p>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: theme['text-primary'] }}>CAS requests</h2>
+              <p style={{ margin: '4px 0 0', fontSize: 14, color: theme['text-muted'] }}>{filtered.length} open</p>
             </div>
-
             <label
               style={{
                 display: 'flex',
@@ -244,17 +203,9 @@ export function MisCabPage({
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search feedback"
-                aria-label="Search CAB feedback"
-                style={{
-                  border: 'none',
-                  outline: 'none',
-                  background: 'transparent',
-                  fontSize: 13,
-                  color: theme['text-primary'],
-                  width: '100%',
-                  fontFamily: 'inherit',
-                }}
+                placeholder="Search CAS"
+                aria-label="Search CAS requests"
+                style={{ border: 'none', outline: 'none', background: 'transparent', fontSize: 13, color: theme['text-primary'], width: '100%', fontFamily: 'inherit' }}
               />
             </label>
           </div>
@@ -263,70 +214,61 @@ export function MisCabPage({
             <table className="mis-data-table trainees-data-table mis-cab-table">
               <thead>
                 <tr>
+                  <th>Sno</th>
                   <th>Scan ID</th>
-                  <th>Client</th>
-                  <th>Mentee</th>
-                  <th>Mentor</th>
-                  <th>MRP</th>
-                  <th>Rating</th>
-                  <th>Feedback</th>
-                  <th className="col-center">Credit</th>
-                  <th className="col-center">Status</th>
+                  <th>Name</th>
+                  <th>Gender</th>
+                  <th>Report details</th>
+                  <th>CAS Audio (mentees)</th>
+                  <th className="col-center">Debit</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.length === 0 ? (
                   <tr className="mis-data-empty">
-                    <td colSpan={9}>No CAB feedback matches your search.</td>
+                    <td colSpan={7}>No CAS requests match your search.</td>
                   </tr>
                 ) : (
-                  pagination.pageItems.map((row) => (
-                    <tr key={row.id}>
+                  pagination.pageItems.map((row, index) => (
+                    <tr key={row.scan_id}>
+                      <td data-label="Sno">{offset + index + 1}</td>
                       <td data-label="Scan ID">
-                        <span className="mis-scan-id">{row.scanCode}</span>
-                        <span className="mis-cab-meta">{row.submittedAt}</span>
+                        <span className="mis-scan-id">{row.scan_code}</span>
+                        <span className="mis-cab-meta">Requested {row.requested_at}</span>
                       </td>
-                      <td data-label="Client">{row.clientName || '—'}</td>
-                      <td data-label="Mentee">
-                        {row.menteeName}
-                        <span className="mis-cab-meta">Billing {row.menteeBilling}</span>
+                      <td data-label="Name">
+                        {row.name || '-'}
+                        {row.age ? <span className="mis-cab-meta">Age {row.age}</span> : null}
                       </td>
-                      <td data-label="Mentor">{row.mentorName}</td>
-                      <td data-label="MRP">{row.mrp || '—'}</td>
-                      <td data-label="Rating">
-                        <Stars rating={row.rating} />
-                      </td>
-                      <td data-label="Feedback">
-                        <span className="mis-cab-comments">{row.comments || (row.audioUrl ? '' : '—')}</span>
-                        {row.audioUrl ? <ProtectedAudio path={row.audioUrl} className="mis-cab-audio" /> : null}
-                      </td>
-                      <td data-label="Credit" className="col-center">
-                        {row.creditAmount}
-                      </td>
-                      <td data-label="Status" className="col-center">
-                        <span className="trainees-status" style={statusStyles(row.status)}>
-                          {statusLabel(row)}
+                      <td data-label="Gender">{row.gender || '-'}</td>
+                      <td data-label="Report details">
+                        {row.plan} · {row.mrp}
+                        {row.flagged_x ? ' · X' : ''}
+                        <span className="mis-cab-meta">
+                          {row.report_status} · by {row.mentee_name || '-'}
                         </span>
-                        {canReview && row.status === 'Pending' ? (
-                          <div className="mis-cab-actions" style={{ marginTop: 6 }}>
-                            <button
-                              type="button"
-                              className="scans-action-btn scans-action-export"
-                              disabled={busy}
-                              onClick={() => setApprovingRow(row)}
-                            >
-                              Approve
-                            </button>
-                            <button
-                              type="button"
-                              className="scans-action-btn scans-action-danger"
-                              disabled={busy}
-                              onClick={() => void handleReview(row, false)}
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        ) : null}
+                        {row.report_file_url ? <ReportLink path={row.report_file_url} /> : null}
+                      </td>
+                      <td data-label="CAS Audio (mentees)">
+                        {row.audio_url ? (
+                          <ProtectedAudio path={row.audio_url} className="mis-cab-audio" />
+                        ) : (
+                          <span className="mis-cab-meta">No voice note</span>
+                        )}
+                      </td>
+                      <td data-label="Debit" className="col-center">
+                        {canDebit ? (
+                          <button
+                            type="button"
+                            className="scans-action-btn scans-action-export"
+                            disabled={busy}
+                            onClick={() => setDebitRow(row)}
+                          >
+                            Debit {row.debit_amount}
+                          </button>
+                        ) : (
+                          <span className="mis-cab-meta">{row.debit_amount} · awaiting mentor</span>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -345,22 +287,20 @@ export function MisCabPage({
       )}
 
       <ConfirmModal
-        open={approvingRow != null}
-        title="Approve CAB feedback?"
-        subtitle={approvingRow ? `Scan ${approvingRow.scanCode} · ${approvingRow.clientName}` : undefined}
-        confirmLabel="Approve"
+        open={debitRow != null}
+        title="Debit head office for this CAS?"
+        subtitle={debitRow ? `Scan ${debitRow.scan_code} · ${debitRow.name || 'Client'} · ${debitRow.plan}` : undefined}
+        confirmLabel="Confirm debit"
         busy={busy}
-        onClose={() => setApprovingRow(null)}
-        onConfirm={() => approvingRow && void handleReview(approvingRow, true)}
+        onClose={() => setDebitRow(null)}
+        onConfirm={() => void confirmDebit()}
       >
-        {approvingRow?.mentorId != null ? (
+        {debitRow ? (
           <>
-            <strong>{approvingRow.creditAmount}</strong> will be debited from your ledger and credited to{' '}
-            <strong>{approvingRow.mentorName}</strong>.
+            <strong>{debitRow.debit_amount}</strong> will be debited from head office and credited to your My Wallet. The
+            request then leaves this page.
           </>
-        ) : (
-          'The MLA has no mentor, so no credit is paid.'
-        )}
+        ) : null}
       </ConfirmModal>
     </section>
   );

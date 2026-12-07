@@ -4,7 +4,7 @@ import type { MentorRowApi, NetworkAdminApi } from '../../api/types';
 import { mapMlasState } from '../Mlas/mlasApiMapper';
 import { mapTraineesState } from '../Trainees/traineesApiMapper';
 
-export type MenteeType = 'Counselor' | 'MLA';
+export type MenteeType = 'Consultant' | 'MLA';
 
 export type MenteeNode = { id: number; mentorId: number; name: string; email: string; type: MenteeType };
 
@@ -18,7 +18,7 @@ export type NetworkHierarchy = {
 
 const EMPTY: NetworkHierarchy = { admins: [], mentors: [], mentees: [], loading: false, error: '' };
 
-/** Admin → mentor → counselor / MLA tree for head-office pages. Pass `enabled=false` for other roles. */
+/** Admin → mentor → consultant / MLA tree for head-office pages. Pass `enabled=false` for other roles. */
 export function useNetworkHierarchy(enabled: boolean): NetworkHierarchy {
   const [state, setState] = useState<NetworkHierarchy>({ ...EMPTY, loading: enabled });
 
@@ -36,7 +36,7 @@ export function useNetworkHierarchy(enabled: boolean): NetworkHierarchy {
           type,
         });
         const mentees = [
-          ...mapTraineesState(traineesState).trainees.map(toNode('Counselor')),
+          ...mapTraineesState(traineesState).trainees.map(toNode('Consultant')),
           ...mapMlasState(mlasState).mlas.map(toNode('MLA')),
         ].sort((a, b) => a.name.localeCompare(b.name));
         setState({ admins, mentors, mentees, loading: false, error: '' });

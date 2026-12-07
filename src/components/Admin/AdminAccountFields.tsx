@@ -9,7 +9,7 @@ type AdminAccountFieldsProps = {
 };
 
 export function AdminAccountFields({ form, onChange }: AdminAccountFieldsProps) {
-  const isCounselor = form.role === 'Counselor';
+  const isConsultant = form.role === 'Consultant';
   const roleChoices = roleOptionsFor(isSuperAdminRole(useCurrentMember()?.role));
   const update = <K extends keyof AdminAccountFormState>(key: K, value: AdminAccountFormState[K]) => {
     onChange({ ...form, [key]: value });
@@ -19,8 +19,8 @@ export function AdminAccountFields({ form, onChange }: AdminAccountFieldsProps) 
     <div className="admin-form-section">
       <h3 className="admin-form-section-title">Account</h3>
       <p className="admin-form-section-sub">
-        {isCounselor
-          ? 'Counselor login · can upload scans and view reports; their mentor does QC check and export'
+        {isConsultant
+          ? 'Consultant login · uploads, QC-checks and exports scans and sees report status; uploads are billed to their mentor'
           : 'Login credentials and role'}
       </p>
       <div className="admin-create-grid">
@@ -29,7 +29,7 @@ export function AdminAccountFields({ form, onChange }: AdminAccountFieldsProps) 
           <input
             className="form-input"
             type="text"
-            placeholder={isCounselor ? 'Counselor name' : 'Member name'}
+            placeholder={isConsultant ? 'Consultant name' : 'Member name'}
             value={form.name}
             onChange={(e) => update('name', e.target.value)}
             autoComplete="name"

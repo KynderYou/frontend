@@ -25,6 +25,8 @@ export async function createMlaScan(
     client_type: string;
     referred_by: string;
     mrp: string;
+    client_price?: string;
+    cw?: boolean;
     scan_code?: string;
   },
 ): Promise<MlaScan> {
@@ -41,6 +43,8 @@ export async function createMlaScan(
   formData.append('client_type', fields.client_type);
   formData.append('referred_by', fields.referred_by);
   formData.append('mrp', fields.mrp);
+  if (fields.client_price) formData.append('client_price', fields.client_price);
+  if (fields.cw) formData.append('cw', 'true');
   if (fields.scan_code) {
     formData.append('scan_code', fields.scan_code);
   }
@@ -55,20 +59,12 @@ export async function updateMlaScan(scanId: number, body: MlaScanUpdatePayload):
   return apiClient<MlaScan>(`/api/scans/${scanId}`, { method: 'PATCH', body });
 }
 
-/** POST /api/scans/{id}/verify-consent */
-export async function verifyMlaConsent(scanId: number): Promise<MlaScan> {
+/** POST /api/scans/{id}/verify */
+export async function verifyMlaScan(scanId: number): Promise<MlaScan> {
   if (isDemoToken(getToken())) {
     throw new Error('Not available in demo mode');
   }
-  return apiClient<MlaScan>(`/api/scans/${scanId}/verify-consent`, { method: 'POST' });
-}
-
-/** POST /api/scans/{id}/qc-check */
-export async function markMlaQcChecked(scanId: number): Promise<MlaScan> {
-  if (isDemoToken(getToken())) {
-    throw new Error('Not available in demo mode');
-  }
-  return apiClient<MlaScan>(`/api/scans/${scanId}/qc-check`, { method: 'POST' });
+  return apiClient<MlaScan>(`/api/scans/${scanId}/verify`, { method: 'POST' });
 }
 
 /** POST /api/scans/{id}/export */
@@ -135,6 +131,16 @@ export async function downloadHoScanExcel(scanId: number, scanCode: string): Pro
     throw new Error('Download not available in demo mode');
   }
   await apiDownload(`/api/scans/ho/${scanId}/excel`, `${scanCode}.xlsx`);
+}
+
+/** "View data" on Download is a 3-month check of what the Excel sheet fetches. */
+export const VIEW_DATA_UNTIL = new Date('2027-03-03T23:59:59');
+
+/** GET /api/scans/ho/{id}/excel/data — the Excel rows as JSON */
+export async function getHoScanExcelData(
+  scanId: number,
+): Promise<{ headers: string[]; rows: (string | number)[][] }> {
+  return apiClient(`/api/scans/ho/${scanId}/excel/data`);
 }
 
 /** GET /api/scans/ho/recycle-bin — debited scans that still hold fingerprint images (Admin) */

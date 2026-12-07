@@ -3,12 +3,14 @@ import { LuTrash2 } from 'react-icons/lu';
 import {
   downloadHoScanExcel,
   getHoScanDetail,
+  getHoScanExcelData,
   getHoScans,
   getRecycleBin,
   hoScanAction,
   isApiError,
   resolveHoScanImages,
   uploadHoScanReport,
+  VIEW_DATA_UNTIL,
 } from '../../api';
 import { colors, spacing, typography } from '../../styles/theme';
 import { useCursorTooltip } from '../../hooks/useCursorTooltip';
@@ -43,11 +45,14 @@ type ScansHoPageProps = {
   isAdmin?: boolean;
   /** Shows the Upload Scan tab (first tab, open by default). */
   canUpload?: boolean;
-  /** Shows the head office queues (Preprocess for mentors; every queue for admins). */
+  /** Shows the head office queues (Preprocess for mentors only; every other queue for admins). */
   canProcess?: boolean;
   onOpenMobileMenu?: () => void;
   onOpenProfile?: () => void;
   onOpenLedger?: () => void;
+  /** Scan code from a notification: open that scan's panel once the queues load. */
+  openScanCode?: string | null;
+  onScanOpened?: () => void;
 };
 
 const sectionLabels: Record<HoSectionId, string> = {
@@ -77,7 +82,7 @@ const sectionMeta: Record<HoSectionId, { title: string; subtitle: string }> = {
   },
   report: {
     title: 'Report Upload',
-    subtitle: 'Re-download the Excel sheet, upload report PDFs, then debit report billing from the company ledger.',
+    subtitle: 'Upload report PDFs, then debit report billing from the company ledger.',
   },
 };
 
@@ -157,7 +162,7 @@ function HoDebitScanModal({
   if (!open || !record) return null;
 
   const billingLabel = record.billingPercent ? `${record.billingPercent}%` : 'billing %';
-  const debitAmount = record.reportDebitAmount ?? '—';
+  const debitAmount = record.reportDebitAmount ?? '-';
   const headOffice = isHeadOfficeScan(record);
 
   return (
@@ -228,10 +233,12 @@ export function ScansHoPage({
   onOpenMobileMenu,
   onOpenProfile,
   onOpenLedger,
+  openScanCode,
+  onScanOpened,
 }: ScansHoPageProps) {
   const { showSuccess, showError } = useToast();
-  const [uploadTab, setUploadTab] = useState(canUpload || !canProcess);
-  const [activeSection, setActiveSection] = useState<HoSectionId>('preprocess');
+  const [uploadTab, setUploadTab] = useState((canUpload || !canProcess) && !(openScanCode && canProcess));
+  const [activeSection, setActiveSection] = useState<HoSectionId>(isAdmin ? 'process' : 'preprocess');
   const [records, setRecords] = useState<HoScanRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -239,6 +246,9 @@ export function ScansHoPage({
   const reportInputRef = useRef<HTMLInputElement>(null);
   const reportTargetRef = useRef<HoScanRecord | null>(null);
   const [debitTarget, setDebitTarget] = useState<HoScanRecord | null>(null);
+  const [viewData, setViewData] = useState<{ scanId: string; headers: string[]; rows: (string | number)[][] } | null>(
+    null,
+  );
   const [binOpen, setBinOpen] = useState(false);
   const [binCount, setBinCount] = useState(0);
   const closeBin = useCallback(() => setBinOpen(false), []);
@@ -252,6 +262,9 @@ export function ScansHoPage({
   useEffect(() => {
     if (!isAdmin && activeSection !== 'preprocess') {
       setActiveSection('preprocess');
+    }
+    if (isAdmin && activeSection === 'preprocess') {
+      setActiveSection('process');
     }
   }, [isAdmin, activeSection]);
 
@@ -304,6 +317,23 @@ export function ScansHoPage({
   };
 
   useEffect(() => {
+    if (!openScanCode || !canProcess) return;
+    if (uploadTab) {
+      setUploadTab(false);
+      return;
+    }
+    if (loading) return;
+    const row = records.find((r) => r.scanId === openScanCode);
+    if (row) {
+      // Admins work preprocess-stage scans from the Process tab.
+      const section: HoSectionId = isAdmin && row.section === 'preprocess' ? 'process' : row.section;
+      setActiveSection(section);
+      openFingerprintPanel(row, section as ProcessScanMode);
+    }
+    onScanOpened?.();
+  }, [openScanCode, canProcess, uploadTab, loading, records, isAdmin, onScanOpened]);
+
+  useEffect(() => {
     if (!panelTarget) {
       setPanelImages((prev) => {
         revokeResolvedImages(prev);
@@ -350,22 +380,28 @@ export function ScansHoPage({
 
   const visibleSections = useMemo(() => {
     if (!canProcess) return [] as HoSectionId[];
-    return isAdmin ? (Object.keys(sectionLabels) as HoSectionId[]) : (['preprocess'] as HoSectionId[]);
+    // Admins have no separate Preprocess tab: those scans are handled in Process.
+    return isAdmin
+      ? (Object.keys(sectionLabels) as HoSectionId[]).filter((id) => id !== 'preprocess')
+      : (['preprocess'] as HoSectionId[]);
   }, [isAdmin, canProcess]);
 
   const canOpenFingerprint =
-    activeSection === 'preprocess' ||
+    (!isAdmin && activeSection === 'preprocess') ||
     (isAdmin && (activeSection === 'process' || activeSection === 'review'));
 
   const grouped = useMemo(
     () => ({
       preprocess: records.filter((record) => record.section === 'preprocess'),
-      process: records.filter((record) => record.section === 'process'),
+      // Admins enter patterns and URC/RRC on one screen, so scans waiting for preprocess sit in their Process tab.
+      process: records.filter(
+        (record) => record.section === 'process' || (isAdmin && record.section === 'preprocess'),
+      ),
       review: records.filter((record) => record.section === 'review'),
       download: records.filter((record) => record.section === 'download'),
       report: records.filter((record) => record.section === 'report'),
     }),
-    [records]
+    [records, isAdmin]
   );
 
   const runAction = async (
@@ -451,6 +487,16 @@ export function ScansHoPage({
       showSuccess(`${row.scanId}.xlsx downloaded.`);
     }
   };
+
+  const handleViewData = async (row: HoScanRecord) => {
+    try {
+      const data = await getHoScanExcelData(row.numericId);
+      setViewData({ scanId: row.scanId, ...data });
+    } catch {
+      showError(`Could not load the sheet data for ${row.scanId}.`);
+    }
+  };
+  const showViewData = new Date() <= VIEW_DATA_UNTIL;
 
   const rows = grouped[activeSection];
   const listPagination = useClientPagination(rows, HO_SCANS_PAGE_SIZE, activeSection);
@@ -579,7 +625,8 @@ export function ScansHoPage({
                   {showProcessedBy ? <th>Processed By</th> : null}
                   {showFlagColumn ? <th className="col-center">Flag</th> : null}
                   <th className="col-center">Status</th>
-                  {activeSection === 'download' || activeSection === 'report' ? (
+                  {activeSection === 'preprocess' ? <th className="col-center">Skip</th> : null}
+                  {activeSection === 'download' ? (
                     <th className="col-center">Download</th>
                   ) : null}
                   {activeSection === 'report' ? (
@@ -662,16 +709,16 @@ export function ScansHoPage({
                           <span className="ho-scans-image-count">{row.images}</span>
                         </td>
                       ) : null}
-                      {showPreprocessedBy ? <td data-label="Preprocessed By">{row.preprocessedBy ?? '—'}</td> : null}
+                      {showPreprocessedBy ? <td data-label="Preprocessed By">{row.preprocessedBy ?? '-'}</td> : null}
                       {showProcessedBy ? <td data-label="Processed By">{row.processedBy}</td> : null}
                       {showFlagColumn ? (
                         <td data-label="Flag" className="col-center">
                           {row.flaggedX ? (
-                            <span className="process-scan-flag-chip" title="Complex scan — CAB required">
+                            <span className="process-scan-flag-chip" title="Complex scan, CAS required">
                               Flag X
                             </span>
                           ) : (
-                            '—'
+                            '-'
                           )}
                         </td>
                       ) : null}
@@ -681,7 +728,20 @@ export function ScansHoPage({
                         </span>
                       </td>
 
-                      {activeSection === 'download' || activeSection === 'report' ? (
+                      {activeSection === 'preprocess' ? (
+                        <td data-label="Skip" className="col-center" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            className="scans-action-btn"
+                            disabled={acting}
+                            title="Send to Process without entering patterns; H.O enters them"
+                            onClick={() => void runAction(row, 'skip', undefined, `Scan ${row.scanId} skipped to Process.`)}
+                          >
+                            Skip
+                          </button>
+                        </td>
+                      ) : null}
+                      {activeSection === 'download' ? (
                         <td data-label="Download" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
@@ -691,6 +751,16 @@ export function ScansHoPage({
                           >
                             Download as XL
                           </button>
+                          {showViewData ? (
+                            <button
+                              type="button"
+                              className="scans-action-btn"
+                              style={{ marginLeft: spacing[2] }}
+                              onClick={() => void handleViewData(row)}
+                            >
+                              View data
+                            </button>
+                          ) : null}
                         </td>
                       ) : null}
 
@@ -777,6 +847,52 @@ export function ScansHoPage({
           if (row) void runAction(row, 'reject', { reason: reason || undefined });
         }}
       />
+
+      {viewData ? (
+        <div
+          className="modal-overlay"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setViewData(null);
+          }}
+        >
+          <div className="modal-panel" role="dialog" aria-modal="true" aria-label={`Sheet data for ${viewData.scanId}`} style={{ maxWidth: '96vw', width: 'auto' }}>
+            <div className="modal-header">
+              <div>
+                <h2 className="modal-title">View data · {viewData.scanId}</h2>
+                <p className="modal-subtitle">What the Excel sheet fetches for this scan.</p>
+              </div>
+              <button type="button" className="btn-icon" aria-label="Close" onClick={() => setViewData(null)}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div className="modal-body" style={{ overflowX: 'auto' }}>
+              <table className="scans-table ho-scans-table">
+                <thead>
+                  <tr>
+                    {viewData.headers.map((header) => (
+                      <th key={header}>{header}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {viewData.rows.map((cells, rowIndex) => (
+                    <tr key={rowIndex}>
+                      {cells.map((cell, cellIndex) => (
+                        <td key={cellIndex} data-label={viewData.headers[cellIndex]}>
+                          {cell === '' ? '-' : cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <HoDebitScanModal
         open={Boolean(debitTarget)}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { buildFingerViewIndex, findFingerViewImage, isConsentImage, type FingerViewTab } from './scanImages';
 import type { ScanImage, ScanRecord } from './scanTypes';
 
@@ -15,6 +15,11 @@ type ScanImagesModalProps = {
   open: boolean;
   record: ScanRecord | null;
   onClose: () => void;
+  /** Start on the consent card instead of L1. */
+  startOnConsent?: boolean;
+  title?: string;
+  /** Replaces the default footer; a function also gets the fingers / consent not opened yet (verify flow). */
+  footer?: ReactNode | ((unviewed: string[]) => ReactNode);
 };
 
 function PlaceholderFingerprint({ slot }: { slot: number }) {
@@ -79,9 +84,11 @@ function ViewPanel({
 }
 
 /** View-only fingerprint browser — same layout language as Process Scan (3 big L/C/R views). */
-export function ScanImagesModal({ open, record, onClose }: ScanImagesModalProps) {
+export function ScanImagesModal({ open, record, onClose, startOnConsent = false, title = 'Scan images', footer }: ScanImagesModalProps) {
   const [finger, setFinger] = useState('L1');
   const [showConsent, setShowConsent] = useState(false);
+  const [viewed, setViewed] = useState<Set<string>>(() => new Set());
+  const markViewed = (key: string) => setViewed((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
 
   const images = record?.images ?? [];
   const imageIndex = useMemo(() => buildFingerViewIndex(images), [images]);
@@ -104,14 +111,18 @@ export function ScanImagesModal({ open, record, onClose }: ScanImagesModalProps)
   useEffect(() => {
     if (!open) return;
     setFinger('L1');
-    setShowConsent(false);
-  }, [open, record?.id]);
+    setShowConsent(startOnConsent);
+    setViewed(new Set([startOnConsent ? 'Consent' : 'L1']));
+  }, [open, record?.id, startOnConsent]);
 
   if (!open || !record) return null;
 
   const clientLabel = record.details.name || 'Unnamed scan';
   const totalImages = images.length;
   const slot = Number.parseInt(finger.slice(1), 10) || 1;
+  const unviewed = [...LEFT_FINGERS, ...RIGHT_FINGERS, ...(consentImage ? ['Consent'] : [])].filter(
+    (key) => !viewed.has(key),
+  );
 
   return (
     <div
@@ -131,7 +142,7 @@ export function ScanImagesModal({ open, record, onClose }: ScanImagesModalProps)
         <div className="modal-header process-scan-header">
           <div>
             <h2 id="scan-images-title" className="modal-title">
-              Scan images
+              {title}
             </h2>
             <p className="modal-subtitle">
               {record.scanId} · {clientLabel}
@@ -186,6 +197,7 @@ export function ScanImagesModal({ open, record, onClose }: ScanImagesModalProps)
                   onClick={() => {
                     setShowConsent(false);
                     setFinger(item);
+                    markViewed(item);
                   }}
                 >
                   {item}
@@ -201,6 +213,7 @@ export function ScanImagesModal({ open, record, onClose }: ScanImagesModalProps)
                   onClick={() => {
                     setShowConsent(false);
                     setFinger(item);
+                    markViewed(item);
                   }}
                 >
                   {item}
@@ -210,7 +223,10 @@ export function ScanImagesModal({ open, record, onClose }: ScanImagesModalProps)
             <button
               type="button"
               className={`scan-images-chip scan-images-chip-consent${showConsent ? ' is-active' : ''}`}
-              onClick={() => setShowConsent(true)}
+              onClick={() => {
+                setShowConsent(true);
+                markViewed('Consent');
+              }}
               disabled={!consentImage}
               title={consentImage ? 'View consent form' : 'No consent form in this package'}
             >
@@ -219,11 +235,12 @@ export function ScanImagesModal({ open, record, onClose }: ScanImagesModalProps)
           </div>
           <p className="process-scan-view-hint scan-images-hint">
             {showConsent
-              ? 'Consent form from the zip package'
+              ? 'Consent card uploaded with this scan'
               : `${finger} · L / C / R preview`}
           </p>
         </div>
 
+        {typeof footer === 'function' ? footer(unviewed) : footer ?? (
         <div className="modal-footer process-scan-footer">
           <p className="scan-images-footnote" style={{ margin: 0, flex: 1 }}>
             {totalImages > 0
@@ -234,6 +251,7 @@ export function ScanImagesModal({ open, record, onClose }: ScanImagesModalProps)
             Close
           </button>
         </div>
+        )}
       </div>
     </div>
   );

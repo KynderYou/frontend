@@ -58,7 +58,7 @@ export function consentPageRejection(stats: ImagePageStats, byteSize: number): s
     return `resolution too low (${stats.width}×${stats.height}, need at least ${MIN_CONSENT_SHORT_SIDE}×${MIN_CONSENT_LONG_SIDE})`;
   }
   if (aspect < MIN_CONSENT_ASPECT || aspect > MAX_CONSENT_ASPECT) return 'not page-shaped';
-  if (stats.inkRatio < MIN_CONSENT_INK_RATIO) return 'looks blank — no printed text found';
+  if (stats.inkRatio < MIN_CONSENT_INK_RATIO) return 'looks blank, no printed text found';
   if (stats.inkRatio > MAX_CONSENT_INK_RATIO) return 'too much dark content for a printed form';
   if (byteSize < MIN_CONSENT_FORM_BYTES) return 'file too small for a readable scan';
   return null;
@@ -143,7 +143,7 @@ export async function findConsentFormImage<T extends ConsentCandidate>(
 export async function consentInZipForbiddenError(images: ConsentCandidate[]): Promise<string | null> {
   const { image } = await findConsentFormImage(images);
   if (!image) return null;
-  return 'Consent card found in the zip. Upload the consent card separately — the zip should only contain fingerprint scans.';
+  return 'Consent card found in the zip. Upload the consent card separately. The zip should only contain fingerprint scans.';
 }
 
 /** Validate a separately uploaded consent image. Returns why it failed, or null when OK. */
@@ -158,7 +158,7 @@ export async function validateConsentFile(file: File): Promise<string | null> {
     if (!stats) return 'Could not read this consent card image';
     const reason = consentPageRejection(stats, file.size);
     if (!reason) return null;
-    return `Consent form not accepted — ${reason}. Upload a clear full-page scan of the Midna Family Consent Form.`;
+    return `Consent form not accepted: ${reason}. Upload a clear full-page scan of the Midna Family Consent Form.`;
   } finally {
     URL.revokeObjectURL(url);
   }

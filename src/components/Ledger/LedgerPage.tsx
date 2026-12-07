@@ -46,7 +46,7 @@ const kpis: KpiDef[] = [
     id: 'receipts',
     label: 'Total Receipts',
     getHint: (rangeLabel, companyWide) =>
-      `${rangeLabel} · ${companyWide ? 'report billing, funds & receipts' : 'top-ups & CAB credits'}`,
+      `${rangeLabel} · ${companyWide ? 'report billing, funds & receipts' : 'top-ups, CAS credits & wallet transfers'}`,
     color: 'green',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -60,7 +60,7 @@ const kpis: KpiDef[] = [
     id: 'billing',
     label: 'Total Billing',
     getHint: (rangeLabel, companyWide) =>
-      `${rangeLabel} · ${companyWide ? 'member top-ups, CAB payouts & expenses' : 'report billing'}`,
+      `${rangeLabel} · ${companyWide ? 'member top-ups, CAS payouts & expenses' : 'report billing'}`,
     color: 'purple',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -112,7 +112,7 @@ const COMPANY_SECTORS: Record<string, CompanySector> = {
     ),
   },
   cab_payout: {
-    label: 'CAB feedback',
+    label: 'CAS',
     tone: 'pink',
     icon: (
       <svg {...SECTOR_ICON_PROPS}>
@@ -175,12 +175,13 @@ const SECTORS: Record<string, CompanySector> = {
   ...COMPANY_SECTORS,
   report_debit: { ...COMPANY_SECTORS.report_billing, tone: 'green', greenDebit: true },
   cab_credit: COMPANY_SECTORS.cab_payout,
+  wallet_transfer: { ...COMPANY_SECTORS.funds, label: 'From My Wallet', fallbackDetail: 'Moved in from My Wallet' },
   receipt: COMPANY_SECTORS.manual_receipt,
   billing: { ...COMPANY_SECTORS.manual_expense, label: 'Billing' },
   debit: { ...COMPANY_SECTORS.manual_expense, label: 'Billing' },
 };
 
-const SECTOR_TITLE_PREFIXES = ['Report billing · ', 'CAB credit · ', 'Top-up credit · '];
+const SECTOR_TITLE_PREFIXES = ['Report billing · ', 'CAB credit · ', 'CAS credit · ', 'CAS debit · ', 'Top-up credit · '];
 
 const FALLBACK_SECTOR: CompanySector = { label: 'Other', tone: 'slate', icon: COMPANY_SECTORS.funds.icon };
 
@@ -234,8 +235,8 @@ function TransactionRow({ tx, isCredit }: { tx: LedgerEntryRow; isCredit: boolea
 }
 
 function emptyHint(tab: LedgerTab, companyWide: boolean): string {
-  if (tab === 'receipts') return companyWide ? 'Report billing, funds and receipts appear here.' : 'Top-ups and CAB credits appear here.';
-  return companyWide ? 'Member top-ups, CAB payouts and expenses appear here.' : 'Report billing appears here.';
+  if (tab === 'receipts') return companyWide ? 'Report billing, funds and receipts appear here.' : 'Top-ups, CAS credits and wallet transfers appear here.';
+  return companyWide ? 'Member top-ups, CAS payouts and expenses appear here.' : 'Report billing appears here.';
 }
 
 
@@ -292,7 +293,7 @@ function LedgerSection({ tab, entries, resetKey, periodLabel, emptyDescription, 
   );
 }
 
-function groupByDate<T extends { date: string }>(entries: T[]): { date: string; entries: T[] }[] {
+export function groupByDate<T extends { date: string }>(entries: T[]): { date: string; entries: T[] }[] {
   const groups: { date: string; entries: T[] }[] = [];
   for (const entry of entries) {
     const last = groups[groups.length - 1];
@@ -488,7 +489,7 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
             ) : combinedView ? (
               'Every admin ledger combined · receipts and billing across all members.'
             ) : companyWide ? (
-              'Report billing is your receipt · member top-ups and CAB payouts are your billing.'
+              'Report billing is your receipt · member top-ups and CAS payouts are your billing.'
             ) : (
               'Every credit is a receipt and every debit is billing.'
             )}
@@ -557,7 +558,7 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
             <div style={{ fontSize: 14, color: theme['text-muted'], marginTop: 2 }}>
               {combinedView
                 ? 'Total of every admin ledger.'
-                : 'Report billing adds to this balance · member top-ups, CAB payouts and expenses come out of it.'}
+                : 'Report billing adds to this balance · member top-ups, CAS payouts and expenses come out of it.'}
             </div>
           </div>
           {superAdmin ? null : (

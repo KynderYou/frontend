@@ -7,8 +7,6 @@ export const clientTypeOptions = [CLIENT_TYPE_INDIVIDUAL, CLIENT_TYPE_FAMILY] as
 export const BASE_REFERRED_BY = ['SELF', 'MLA', 'HO', 'Referral'] as const;
 export const genderOptions = ['Male', 'Female', 'Other'] as const;
 
-export type HasClientMobile = 'yes' | 'no' | '';
-
 export function normalizeClientType(value: string): string {
   const raw = value.trim();
   if (!raw) return CLIENT_TYPE_INDIVIDUAL;
@@ -35,15 +33,6 @@ export function brandingRequiresPhone(_branding: string | null | undefined): boo
   return false;
 }
 
-/** Phone is required only when the user said they have the client's mobile. */
-export function phoneRequiredFor(hasClientMobile: HasClientMobile | boolean): boolean {
-  return hasClientMobile === true || hasClientMobile === 'yes';
-}
-
-export function hasClientMobileFromPhone(phone: string): HasClientMobile {
-  return phone.trim().length > 0 ? 'yes' : '';
-}
-
 export const MIN_AGE = 1;
 export const MAX_AGE = 100;
 
@@ -55,17 +44,15 @@ export function isValidAge(age: string): boolean {
 }
 
 /** Labels (as shown on the form) of the client details still missing; empty when complete. */
-export function missingScanDetails(details: ScanDetails, hasClientMobile: HasClientMobile = ''): string[] {
+export function missingScanDetails(details: ScanDetails): string[] {
   const missing: string[] = [];
   if (!details.name.trim()) missing.push('Name');
   if (!isValidAge(details.age)) missing.push('Age');
   if (!details.gender.trim()) missing.push('Gender');
-  if (hasClientMobile !== 'yes' && hasClientMobile !== 'no') missing.push('Client mobile number?');
-  else if (hasClientMobile === 'yes' && !details.phone.trim()) missing.push('Mobile number');
   if (!details.mrp.trim()) missing.push('Report package');
   return missing;
 }
 
-export function scanDetailsComplete(details: ScanDetails, hasClientMobile: HasClientMobile = ''): boolean {
-  return missingScanDetails(details, hasClientMobile).length === 0;
+export function scanDetailsComplete(details: ScanDetails): boolean {
+  return missingScanDetails(details).length === 0;
 }

@@ -3,6 +3,8 @@ import type { ReportRecord } from './reportTypes';
 import {
   formatInr,
   higherPackages,
+  isPlusPackage,
+  isUploadLimitedType,
   packageForPlan,
   upgradeBilledAmount,
   upgradeDelta,
@@ -14,15 +16,22 @@ type UpgradeReportModalProps = {
   record: ReportRecord | null;
   onClose: () => void;
   onConfirm: (record: ReportRecord, targetPlan: ReportPlan) => void;
+  /** X reports that need CAS: skip the upgrade with a 5% non-compliance wallet debit. */
+  onExempt?: (record: ReportRecord) => void;
+  /** Viewer's member type: a Consultant/Life Coach upgrade to a Plus report raises CAS to the mentor. */
+  memberType?: string;
 };
 
-export function UpgradeReportModal({ open, record, onClose, onConfirm }: UpgradeReportModalProps) {
+export function UpgradeReportModal({ open, record, onClose, onConfirm, onExempt, memberType = '' }: UpgradeReportModalProps) {
+  const cas = Boolean(record?.casUpgradeRequired);
   const options = useMemo(() => (record ? higherPackages(record.plan) : []), [record]);
   const [targetPlan, setTargetPlan] = useState<ReportPlan | null>(null);
+  const [choice, setChoice] = useState<'upgrade' | 'exempt'>('upgrade');
 
   useEffect(() => {
     if (!open) return;
     setTargetPlan(options[0]?.id ?? null);
+    setChoice('upgrade');
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -61,10 +70,10 @@ export function UpgradeReportModal({ open, record, onClose, onConfirm }: Upgrade
         <div className="modal-header">
           <div>
             <h2 id="upgrade-report-title" className="modal-title">
-              Upgrade report package
+              {cas ? 'X report · upgrade or exempt' : 'Upgrade report package'}
             </h2>
             <p className="modal-subtitle">
-              Scan {record.scanId} · {record.details.name || 'Client'} — currently {current.id} (
+              Scan {record.scanId} · {record.details.name || 'Client'} · currently {current.id} (
               {current.pages} pages · {current.mrp}).
             </p>
           </div>
@@ -76,7 +85,28 @@ export function UpgradeReportModal({ open, record, onClose, onConfirm }: Upgrade
         </div>
 
         <div className="modal-body">
-          {options.length === 0 ? (
+          {cas ? (
+            <div className="wallet-side-toggle" role="radiogroup" aria-label="Upgrade or exempt" style={{ marginBottom: 16 }}>
+              {(['upgrade', 'exempt'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={choice === option}
+                  className={`wallet-side-btn is-credit${choice === option ? ' is-active' : ''}`}
+                  onClick={() => setChoice(option)}
+                >
+                  {option === 'upgrade' ? 'Upgrade report' : 'Exempt from upgrade'}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {cas && choice === 'exempt' ? (
+            <p className="modal-subtitle" style={{ margin: 0 }}>
+              {record.casExemptionAmount ?? '5% of MRP'} (5% of {current.mrp}) will be debited from My Wallet as a{' '}
+              <strong>non-compliance debit for this X report</strong>. Download unlocks right away.
+            </p>
+          ) : options.length === 0 ? (
             <p className="modal-subtitle" style={{ margin: 0 }}>
               This scan is already on the highest package (GBPB Plus).
             </p>
@@ -120,6 +150,11 @@ export function UpgradeReportModal({ open, record, onClose, onConfirm }: Upgrade
                   </span>
                 </div>
               ) : null}
+              {cas || (selected && isUploadLimitedType(memberType) && isPlusPackage(selected.id)) ? (
+                <p className="modal-subtitle" style={{ margin: '12px 0 0' }}>
+                  CAS is raised to your mentor automatically. Download unlocks once the upgraded report is ready.
+                </p>
+              ) : null}
             </>
           )}
         </div>
@@ -128,18 +163,32 @@ export function UpgradeReportModal({ open, record, onClose, onConfirm }: Upgrade
           <button type="button" className="btn-pill-secondary" onClick={onClose}>
             Not now
           </button>
-          <button
-            type="button"
-            className="btn-pill-primary"
-            disabled={!canConfirm}
-            onClick={() => {
-              if (!targetPlan || !canConfirm) return;
-              onConfirm(record, targetPlan);
-              onClose();
-            }}
-          >
-            Upgrade to {selected?.id ?? 'package'}
-          </button>
+          {cas && choice === 'exempt' ? (
+            <button
+              type="button"
+              className="btn-pill-primary"
+              disabled={!onExempt}
+              onClick={() => {
+                onExempt?.(record);
+                onClose();
+              }}
+            >
+              Confirm exemption
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn-pill-primary"
+              disabled={!canConfirm}
+              onClick={() => {
+                if (!targetPlan || !canConfirm) return;
+                onConfirm(record, targetPlan);
+                onClose();
+              }}
+            >
+              {cas && selected ? `Confirm upgrade · ${formatInr(billed)}` : `Upgrade to ${selected?.id ?? 'package'}`}
+            </button>
+          )}
         </div>
       </div>
     </div>

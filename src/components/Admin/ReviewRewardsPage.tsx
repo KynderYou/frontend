@@ -315,7 +315,7 @@ export function ReviewRewardsPage({ onOpenMobileMenu, onOpenProfile }: ReviewRew
                         </span>
                       </td>
                       <td data-label="Rewarded by">
-                        {entry.rewarded_by_name || '—'}
+                        {entry.rewarded_by_name || '-'}
                         {entry.rewarded_at ? <span className="mis-cab-meta">{entry.rewarded_at}</span> : null}
                       </td>
                       <td data-label="Amount" className="col-right review-rewards-amount">

@@ -53,7 +53,7 @@ export function AddFundsModal({ open, onClose, onSubmit, submitting = false, err
             <h2 id="add-funds-title" className="modal-title">
               Add funds
             </h2>
-            <p className="modal-subtitle">Credit the shared company ledger used to pay mentors for approved CAB feedback.</p>
+            <p className="modal-subtitle">Credit the shared company ledger used to pay mentors their CAS credits.</p>
           </div>
           <button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">

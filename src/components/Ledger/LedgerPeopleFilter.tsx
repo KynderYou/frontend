@@ -3,12 +3,13 @@ import { initials } from '../../utils/initials';
 
 export type LedgerPerson = { id: number; name: string; role: string };
 
-type RoleTab = 'All' | 'Admins' | 'Mentors' | 'MLAs';
+type RoleTab = 'All' | 'Admins' | 'Mentors' | 'MLAs' | 'Consultants';
 
 const TAB_ROLES: Record<Exclude<RoleTab, 'All'>, string[]> = {
   Admins: ['Super Admin', 'Admin'],
   Mentors: ['Mentor'],
   MLAs: ['MLA'],
+  Consultants: ['Consultant'],
 };
 
 function roleTone(role: string): string {
@@ -22,17 +23,20 @@ type LedgerPeopleFilterProps = {
   value: string;
   onChange: (value: string) => void;
   superAdmin: boolean;
+  /** Label for "no one picked" (defaults to the ledger wording). */
+  ownLabel?: string;
+  ownHint?: string;
 };
 
-export function LedgerPeopleFilter({ people, value, onChange, superAdmin }: LedgerPeopleFilterProps) {
+export function LedgerPeopleFilter({ people, value, onChange, superAdmin, ownLabel: ownLabelProp, ownHint: ownHintProp }: LedgerPeopleFilterProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<RoleTab>('All');
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const ownLabel = superAdmin ? 'All admins' : 'My ledger';
-  const ownHint = superAdmin ? 'Every admin ledger combined' : 'Your own receipts and billing';
+  const ownLabel = ownLabelProp ?? (superAdmin ? 'All admins' : 'My ledger');
+  const ownHint = ownHintProp ?? (superAdmin ? 'Every admin ledger combined' : 'Your own receipts and billing');
   const selected = people.find((person) => String(person.id) === value) ?? null;
 
   const tabs = useMemo(

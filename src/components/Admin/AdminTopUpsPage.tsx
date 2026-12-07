@@ -198,7 +198,7 @@ export function AdminTopUpsPage({
             Top-up Requests
           </h1>
           <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            Verify payment proof. Amount is already credited on submit — reject takes the credit back.
+            Verify payment proof. Amount is already credited on submit. Rejecting takes the credit back.
           </p>
         </div>
         <div className="page-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -340,7 +340,7 @@ export function AdminTopUpsPage({
         <div className="dash-card trainees-table-panel" style={{ padding: 0, minWidth: 0 }}>
           {!selected ? (
             <div style={{ padding: spacing[6] }}>
-              <EmptyState title="Select a request" description="Choose a credited top-up from the list to review proof — verify or reject to take the credit back." />
+              <EmptyState title="Select a request" description="Choose a credited top-up from the list to review proof, then verify or reject to take the credit back." />
             </div>
           ) : (
             <>

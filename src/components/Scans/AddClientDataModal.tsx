@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { genderOptions, type HasClientMobile } from './scanDetails';
+import { genderOptions } from './scanDetails';
+
+type HasClientMobile = 'yes' | 'no' | '';
 
 export type ClientData = {
   name: string;

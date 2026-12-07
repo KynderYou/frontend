@@ -19,7 +19,7 @@ function headingCopy(status: VerifyStatus): { title: string; subtitle: string } 
   if (status === 'loading') {
     return {
       title: 'Verifying email',
-      subtitle: 'Confirming your link — usually under a second.',
+      subtitle: 'Confirming your link. This usually takes under a second.',
     };
   }
   if (status === 'missing') {

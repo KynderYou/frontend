@@ -41,7 +41,7 @@ export function AdminCreateMemberCard({
   onVisibilityChange,
   onSubmit,
 }: AdminCreateMemberCardProps) {
-  const isCounselor = accountForm.role === 'Counselor';
+  const isConsultant = accountForm.role === 'Consultant';
   const needsMentor = roleNeedsMentor(accountForm.role);
   const canSubmit = createFormFilled(accountForm, membershipForm);
   const mentorChoices = needsMentor ? mentors.filter((mentor) => mentor.role === 'Mentor') : mentors;
@@ -63,7 +63,7 @@ export function AdminCreateMemberCard({
           mentors={mentorChoices}
           onChange={onMembershipChange}
           rightsTiers={rightsTiers}
-          counselorMode={isCounselor}
+          consultantMode={isConsultant}
           mentorRequired={needsMentor}
           mlaMode={accountForm.role === 'MLA'}
           mlaTypeRequired

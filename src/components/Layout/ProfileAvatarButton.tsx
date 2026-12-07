@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchAuthenticatedAsset } from '../../api';
 import { shadow } from '../../styles/theme';
-import { memberInitial, useCurrentMember } from '../Auth/MemberContext';
+import { memberInitial, useCurrentMember, useMemberActions } from '../Auth/MemberContext';
 
 type ProfileAvatarButtonProps = {
   onClick?: () => void;
@@ -9,7 +9,7 @@ type ProfileAvatarButtonProps = {
   name?: string;
 };
 
-/** Top-right avatar — photo when set, otherwise Midna pink initial */
+/** Top-right avatar — photo when set, otherwise Midna pink initial. Click opens My Profile / Log out. */
 export function ProfileAvatarButton({ onClick, name }: ProfileAvatarButtonProps) {
   const member = useCurrentMember();
   const initial = name?.trim()
@@ -17,6 +17,8 @@ export function ProfileAvatarButton({ onClick, name }: ProfileAvatarButtonProps)
     : memberInitial(member);
   const avatarPath = member?.avatar_url ?? null;
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const { logout } = useMemberActions();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!avatarPath) {
@@ -46,11 +48,31 @@ export function ProfileAvatarButton({ onClick, name }: ProfileAvatarButtonProps)
     };
   }, [avatarPath]);
 
+  const menuItemStyle = {
+    display: 'block',
+    width: '100%',
+    padding: '8px 14px',
+    border: 'none',
+    background: 'none',
+    textAlign: 'left' as const,
+    cursor: 'pointer',
+    fontSize: 14,
+    whiteSpace: 'nowrap' as const,
+  };
+
   return (
+    <div
+      style={{ position: 'relative', flexShrink: 0 }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setMenuOpen(false);
+      }}
+    >
     <button
       type="button"
-      onClick={onClick}
-      aria-label="My Profile"
+      onClick={() => setMenuOpen((open) => !open)}
+      aria-label="Profile menu"
+      aria-haspopup="menu"
+      aria-expanded={menuOpen}
       style={{
         width: 42,
         height: 42,
@@ -82,5 +104,46 @@ export function ProfileAvatarButton({ onClick, name }: ProfileAvatarButtonProps)
         initial
       )}
     </button>
+      {menuOpen ? (
+        <div
+          role="menu"
+          style={{
+            position: 'absolute',
+            right: 0,
+            top: 48,
+            zIndex: 50,
+            background: '#fff',
+            borderRadius: 10,
+            boxShadow: '0 6px 24px rgba(0,0,0,0.12)',
+            padding: '6px 0',
+          }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            style={menuItemStyle}
+            onClick={() => {
+              setMenuOpen(false);
+              onClick?.();
+            }}
+          >
+            My Profile
+          </button>
+          {logout ? (
+            <button
+              type="button"
+              role="menuitem"
+              style={menuItemStyle}
+              onClick={() => {
+                setMenuOpen(false);
+                logout();
+              }}
+            >
+              Log out
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }

@@ -97,7 +97,7 @@ export function MisScansPage({
     isAdminRole(viewerRole)
       ? `Scans whose fingerprint images were deleted from the recycle bin · ${NETWORK_YEAR}`
       : viewerRole === 'Mentor'
-        ? `Archived scans from you, your counselors and MLAs · ${NETWORK_YEAR}`
+        ? `Archived scans from you, your consultants and MLAs · ${NETWORK_YEAR}`
         : `Your archived scans · ${NETWORK_YEAR}`;
 
   if (loadError) {
@@ -283,7 +283,7 @@ export function MisScansPage({
                     </td>
                     <td data-label="Uploaded by">{scan.mlaName}</td>
                     <td data-label="Upload date">{scan.uploadedAt}</td>
-                    <td data-label="Archived on">{scan.archivedAt ?? '—'}</td>
+                    <td data-label="Archived on">{scan.archivedAt ?? '-'}</td>
                   </tr>
                 ))
               )}

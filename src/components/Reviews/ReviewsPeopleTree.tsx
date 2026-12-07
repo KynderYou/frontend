@@ -244,13 +244,13 @@ export function ReviewsPeopleTree({ hierarchy, counts, total, selectedId, onSele
                               name: mentor.name,
                               role: 'Mentor',
                               email: mentor.email,
-                              detail: `${plural(mentor.trainee_count, 'counselor')} · ${plural(mentor.mla_count, 'MLA')}`,
+                              detail: `${plural(mentor.trainee_count, 'consultant')} · ${plural(mentor.mla_count, 'MLA')}`,
                               count: countOf(mentor.id),
                             }}
                             onTip={showTip}
                             avatar={initials(mentor.name)}
                             name={mentor.name}
-                            meta={`${plural(mentor.trainee_count, 'counselor')} · ${plural(mentor.mla_count, 'MLA')}`}
+                            meta={`${plural(mentor.trainee_count, 'consultant')} · ${plural(mentor.mla_count, 'MLA')}`}
                             count={countOf(mentor.id)}
                             selected={selectedId === mentor.id}
                             onSelect={() => onSelect(selectedId === mentor.id ? null : mentor.id)}

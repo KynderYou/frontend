@@ -12,6 +12,8 @@ export type ScanDetails = {
   phone: string;
   gender: string;
   mrp: string;
+  /** Mentor/Expert's own client price (₹1,999 to ₹4,000); billing uses the package price. */
+  clientPrice?: string;
 };
 
 export const STATUS_REJECTED_BY_HO = 'Rejected by H.O';
@@ -19,7 +21,9 @@ export const STATUS_REJECTED_BY_HO = 'Rejected by H.O';
 export type ScanRecordStatus =
   | typeof STATUS_REJECTED_BY_HO
   | 'Imported'
-  | 'Consent form verified'
+  | 'To be verified'
+  | 'Verified'
+  | 'Consent to be verified'
   | 'QC checked'
   | 'Exported'
   | 'Saved'

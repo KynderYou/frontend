@@ -27,18 +27,23 @@ export type ReportRecord = {
   cabFeedback?: ReportCabFeedback;
   ownerId: number;
   ownerName?: string;
-  /** Only MLA-owned scans get CAB feedback. */
+  /** Only MLA-owned scans get CAS.*/
   cabEligible: boolean;
-  /** Mentor uploaded it for a trainee (no account), so there is no CAB feedback. */
+  /** Mentor uploaded it for a trainee (no account), so there is no CAS. */
   uploadedForTrainee?: boolean;
   reportFileUrl?: string | null;
   flaggedX?: boolean;
-  /** When the mentor last asked the MLA to rate the CAB. */
+  /** When CAS was requested (voice note or automatically on an X-report upgrade). */
   cabRequestedAt?: string;
-  /** MLA's recorded voice note asking the mentor for CAB inputs. */
+  /** Mentee's recorded voice note asking the mentor for CAS inputs. */
   cabRequestAudioUrl?: string;
   /** Uploader's billing %, applied to the package price difference on upgrade. */
   billingPercent: number;
+  /** X report on a package ≤ ₹2,500: this viewer must upgrade or exempt before downloading. */
+  casUpgradeRequired?: boolean;
+  casExempted?: boolean;
+  /** 5% of MRP, debited from the wallet on exemption. */
+  casExemptionAmount?: string;
 };
 
 export function formatDuration(totalSec: number) {

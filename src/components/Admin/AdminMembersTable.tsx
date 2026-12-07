@@ -1,6 +1,8 @@
 import type { AdminMemberApi } from '../../api/types';
 import { colors } from '../../styles/theme';
 import { TrashButton } from '../common/TrashButton';
+import { useCurrentMember } from '../Auth/MemberContext';
+import { isSuperAdminRole } from '../../utils/roles';
 
 const theme = colors.light;
 
@@ -28,12 +30,17 @@ export function AdminMembersTable({
   onEdit,
   onDelete,
 }: AdminMembersTableProps) {
+  const canEdit = isSuperAdminRole(useCurrentMember()?.role);
   return (
     <div className="dash-card scans-table-card" style={{ width: '100%' }}>
       <div className="scans-card-head">
         <div>
           <h2 className="scans-card-title">All accounts</h2>
-          <p className="scans-card-sub">Edit admin fields · enable or disable sign-in from the edit modal</p>
+          <p className="scans-card-sub">
+            {canEdit
+              ? 'Edit admin fields · enable or disable sign-in from the edit modal'
+              : 'View every associate · only Super Admin can edit'}
+          </p>
         </div>
         <span className="scans-card-meta">{totalCount}</span>
       </div>
@@ -46,6 +53,8 @@ export function AdminMembersTable({
               <th>Name</th>
               <th>Email</th>
               <th>Role</th>
+              <th>Type</th>
+              <th>Subscription</th>
               <th>Mentor</th>
               <th>Billing</th>
               <th>Created</th>
@@ -65,8 +74,10 @@ export function AdminMembersTable({
                   </td>
                   <td data-label="Email">{member.email}</td>
                   <td data-label="Role">{member.role}</td>
-                  <td data-label="Mentor">{member.mentored_by || '—'}</td>
-                  <td data-label="Billing">{member.billing || '—'}</td>
+                  <td data-label="Type">{member.mla_type || '-'}</td>
+                  <td data-label="Subscription">{member.mas_type || '-'}</td>
+                  <td data-label="Mentor">{member.mentored_by || '-'}</td>
+                  <td data-label="Billing">{member.billing || '-'}</td>
                   <td data-label="Created">{member.created_at}</td>
                   <td data-label="Status">
                     <span className="scans-status-chip" style={statusStyles(member.status)}>
@@ -75,7 +86,7 @@ export function AdminMembersTable({
                   </td>
                   <td data-label="Admin">
                     <button type="button" className="scans-action-btn" onClick={() => onEdit(member)}>
-                      Edit
+                      {canEdit ? 'Edit' : 'View'}
                     </button>
                   </td>
                   <td data-label="Delete">

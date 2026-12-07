@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react';
 import type { ScanDetails } from './scanTypes';
-import { REPORT_PACKAGES } from '../Reports/reportPackages';
+import { useCurrentMember } from '../Auth/MemberContext';
+import {
+  CLIENT_PRICE_MAX,
+  CLIENT_PRICE_MIN,
+  allowedPackages,
+  canSetClientPrice,
+  memberTypeOf,
+} from '../Reports/reportPackages';
 import {
   BASE_REFERRED_BY,
-  clientTypeOptions,
   genderOptions,
-  hasClientMobileFromPhone,
   isValidAge,
   MAX_AGE,
   MIN_AGE,
   normalizeClientType,
-  phoneRequiredFor,
-  type HasClientMobile,
 } from './scanDetails';
 
 function Chevron() {
@@ -31,9 +33,6 @@ type ScanDetailsFieldsProps = {
   traineeNames?: string[];
   disabled?: boolean;
   className?: string;
-  /** Controlled Yes/No for client mobile; when omitted, derived from phone / local state. */
-  hasClientMobile?: HasClientMobile;
-  onHasClientMobileChange?: (next: HasClientMobile) => void;
   /** Trainee uploads are always referred by the trainee, so the field is hidden. */
   hideReferredBy?: boolean;
 };
@@ -46,8 +45,6 @@ export function ScanDetailsFields({
   traineeNames = [],
   disabled = false,
   className = 'form-grid',
-  hasClientMobile: controlledHasMobile,
-  onHasClientMobileChange,
   hideReferredBy = false,
 }: ScanDetailsFieldsProps) {
   const baseOptions = BASE_REFERRED_BY as readonly string[];
@@ -56,25 +53,14 @@ export function ScanDetailsFields({
     value.referredBy && !baseOptions.includes(value.referredBy) && !traineeOptions.includes(value.referredBy)
       ? value.referredBy
       : null;
-  const [localHasMobile, setLocalHasMobile] = useState<HasClientMobile>(() => hasClientMobileFromPhone(value.phone));
-  const hasClientMobile = controlledHasMobile ?? localHasMobile;
-  const needsPhone = phoneRequiredFor(hasClientMobile);
   const ageInvalid = value.age.trim().length > 0 && !isValidAge(value.age);
-
-  useEffect(() => {
-    if (controlledHasMobile !== undefined) return;
-    if (value.phone.trim().length > 0 && localHasMobile !== 'yes') {
-      setLocalHasMobile('yes');
-    }
-  }, [value.phone, controlledHasMobile, localHasMobile]);
-
-  const setHasMobile = (next: HasClientMobile) => {
-    if (onHasClientMobileChange) onHasClientMobileChange(next);
-    else setLocalHasMobile(next);
-    if (next !== 'yes' && value.phone) {
-      onChange({ ...value, phone: '' });
-    }
-  };
+  const memberType = memberTypeOf(useCurrentMember());
+  const packages = allowedPackages(memberType);
+  const keepCurrent = value.mrp && !packages.some((pkg) => pkg.mrp === value.mrp) ? value.mrp : null;
+  const showClientPrice = canSetClientPrice(memberType);
+  const clientPrice = Number((value.clientPrice ?? '').replace(/[^\d.]/g, ''));
+  const clientPriceInvalid =
+    Boolean(value.clientPrice?.trim()) && !(clientPrice >= CLIENT_PRICE_MIN && clientPrice <= CLIENT_PRICE_MAX);
 
   const update = (key: keyof ScanDetails) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const next = e.target.value;
@@ -97,7 +83,7 @@ export function ScanDetailsFields({
       </label>
 
       <label className="form-field">
-        <span className="form-label">Name</span>
+        <span className="form-label">Name<span className="form-required" aria-hidden="true">*</span></span>
         <input
           className="form-input"
           type="text"
@@ -109,7 +95,7 @@ export function ScanDetailsFields({
       </label>
 
       <label className="form-field">
-        <span className="form-label">Age</span>
+        <span className="form-label">Age<span className="form-required" aria-hidden="true">*</span></span>
         <input
           className="form-input"
           type="text"
@@ -129,7 +115,7 @@ export function ScanDetailsFields({
       </label>
 
       <label className="form-field">
-        <span className="form-label">Gender</span>
+        <span className="form-label">Gender<span className="form-required" aria-hidden="true">*</span></span>
         <div className="form-select-wrap">
           <select className="form-input form-select" value={value.gender} onChange={update('gender')} disabled={disabled}>
             <option value="" disabled>
@@ -145,55 +131,6 @@ export function ScanDetailsFields({
         </div>
       </label>
 
-      <label className="form-field">
-        <span className="form-label">Client Type</span>
-        <div className="form-select-wrap">
-          <select className="form-input form-select" value={value.clientType} onChange={update('clientType')} disabled={disabled}>
-            {clientTypeOptions.map((o) => (
-              <option key={o} value={o}>
-                {o}
-              </option>
-            ))}
-          </select>
-          <Chevron />
-        </div>
-      </label>
-
-      <label className="form-field">
-        <span className="form-label">Client mobile number?</span>
-        <div className="form-select-wrap">
-          <select
-            className="form-input form-select"
-            value={hasClientMobile}
-            onChange={(e) => setHasMobile(e.target.value as HasClientMobile)}
-            disabled={disabled}
-            required
-          >
-            <option value="" disabled>
-              Yes / No
-            </option>
-            <option value="yes">Yes</option>
-            <option value="no">No</option>
-          </select>
-          <Chevron />
-        </div>
-      </label>
-
-      {needsPhone ? (
-        <label className="form-field">
-          <span className="form-label">Mobile number</span>
-          <input
-            className="form-input"
-            type="tel"
-            placeholder="Client's mobile number"
-            value={value.phone}
-            onChange={update('phone')}
-            disabled={disabled}
-            required
-          />
-        </label>
-      ) : null}
-
       {hideReferredBy ? null : (
       <label className="form-field">
         <span className="form-label">Referred By</span>
@@ -205,7 +142,7 @@ export function ScanDetailsFields({
               </option>
             ))}
             {traineeOptions.length > 0 ? (
-              <optgroup label="My counselors">
+              <optgroup label="My consultants">
                 {traineeOptions.map((name) => (
                   <option key={`trainee-${name}`} value={name}>
                     {name}
@@ -221,21 +158,45 @@ export function ScanDetailsFields({
       )}
 
       <label className="form-field">
-        <span className="form-label">Report package</span>
+        <span className="form-label">Report package<span className="form-required" aria-hidden="true">*</span></span>
         <div className="form-select-wrap">
           <select className="form-input form-select" value={value.mrp} onChange={update('mrp')} disabled={disabled}>
             <option value="" disabled>
               Choose package
             </option>
-            {REPORT_PACKAGES.map((pkg) => (
+            {packages.map((pkg) => (
               <option key={pkg.id} value={pkg.mrp}>
-                {pkg.id} · {pkg.mrp} · {pkg.pages} pages
+                {pkg.mrp}
               </option>
             ))}
+            {keepCurrent ? <option value={keepCurrent}>{keepCurrent}</option> : null}
           </select>
           <Chevron />
         </div>
       </label>
+
+      {showClientPrice ? (
+        <label className="form-field">
+          <span className="form-label">Your price (optional)</span>
+          <input
+            className="form-input"
+            type="number"
+            inputMode="numeric"
+            min={CLIENT_PRICE_MIN}
+            max={CLIENT_PRICE_MAX}
+            placeholder={`₹${CLIENT_PRICE_MIN.toLocaleString('en-IN')} to ₹${CLIENT_PRICE_MAX.toLocaleString('en-IN')}`}
+            value={(value.clientPrice ?? '').replace(/[^\d.]/g, '')}
+            onChange={(e) => onChange({ ...value, clientPrice: e.target.value })}
+            disabled={disabled}
+            aria-invalid={clientPriceInvalid}
+          />
+          {clientPriceInvalid ? (
+            <span className="form-field-error">
+              Enter a price between ₹{CLIENT_PRICE_MIN.toLocaleString('en-IN')} and ₹{CLIENT_PRICE_MAX.toLocaleString('en-IN')}
+            </span>
+          ) : null}
+        </label>
+      ) : null}
     </div>
   );
 }

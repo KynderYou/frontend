@@ -1,6 +1,6 @@
 /** GBP report packages for the processing pipeline. */
 
-export type ReportPlan = 'GBPAdult' | 'GBPBasic' | 'GBPB Plus';
+export type ReportPlan = 'GBPAdult' | 'GBPBasic' | 'GBPA Plus' | 'GBPB Plus';
 
 export type ReportPackage = {
   id: ReportPlan;
@@ -11,7 +11,8 @@ export type ReportPackage = {
 
 export const REPORT_PACKAGES: readonly ReportPackage[] = [
   { id: 'GBPAdult', price: 2000, pages: 4, mrp: '₹2,000' },
-  { id: 'GBPBasic', price: 3000, pages: 6, mrp: '₹3,000' },
+  { id: 'GBPBasic', price: 2500, pages: 5, mrp: '₹2,500' },
+  { id: 'GBPA Plus', price: 3000, pages: 6, mrp: '₹3,000' },
   { id: 'GBPB Plus', price: 4000, pages: 8, mrp: '₹4,000' },
 ] as const;
 
@@ -41,6 +42,44 @@ export function packageForMrp(mrp: string | null | undefined): ReportPackage {
   return REPORT_PACKAGES.find((pkg) => pkg.price === amount) ?? REPORT_PACKAGES[0];
 }
 
+/** Consultants and Life Coaches upload on the ₹2,000 or ₹2,500 report only (upgrades are open). */
+const UPLOAD_MAX_PRICE = 2500;
+/** Mentors and Experts may type their own client price; billing stays on the report's list price. */
+export const CLIENT_PRICE_MIN = 1999;
+export const CLIENT_PRICE_MAX = 4000;
+
+type MemberLike = { role?: string; mentee_type?: string | null; mla_type?: string | null } | null | undefined;
+
+/** Consultant, Life Coach, Expert or Mentor ('' for admins). */
+export function memberTypeOf(member: MemberLike): string {
+  if (!member) return '';
+  if (member.role === 'Mentor') return 'Mentor';
+  if (member.role !== 'Trainee') return '';
+  const menteeType = (member.mentee_type ?? '').toLowerCase();
+  if (menteeType === 'trainee') return 'Consultant';
+  return menteeType === 'mla' ? (member.mla_type ?? '').trim() : '';
+}
+
+/** Reports this member type may choose on upload. */
+export function allowedPackages(memberType = ''): ReportPackage[] {
+  return isUploadLimitedType(memberType)
+    ? REPORT_PACKAGES.filter((pkg) => pkg.price <= UPLOAD_MAX_PRICE)
+    : [...REPORT_PACKAGES];
+}
+
+/** Consultants and Life Coaches: upload limited to ₹2,500, and upgrading to a Plus report raises CAS. */
+export function isUploadLimitedType(memberType: string): boolean {
+  return memberType === 'Consultant' || memberType === 'Life Coach';
+}
+
+export function isPlusPackage(plan: string | null | undefined): boolean {
+  return packageForPlan(plan).price > UPLOAD_MAX_PRICE;
+}
+
+export function canSetClientPrice(memberType: string): boolean {
+  return memberType === 'Mentor' || memberType === 'Expert';
+}
+
 export function higherPackages(currentPlan: string | null | undefined): ReportPackage[] {
   const current = packageForPlan(currentPlan);
   return REPORT_PACKAGES.filter((pkg) => pkg.price > current.price);
@@ -68,8 +107,8 @@ export function formatInr(amount: number): string {
 
 /** Highest report price each MLA type may download. Mentors/admins are unaffected. */
 export const MLA_DOWNLOAD_MAX_PRICE: Record<string, number> = {
-  Consultant: 2000,
-  'Life Coach': 3000,
+  Consultant: 4000,
+  'Life Coach': 4000,
   Expert: 4000,
 };
 

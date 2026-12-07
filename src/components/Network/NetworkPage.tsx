@@ -25,7 +25,7 @@ import { initials } from '../../utils/initials';
 const theme = colors.light;
 const PAGE_SIZE = 8;
 
-type MemberType = 'Counselor' | 'MLA';
+type MemberType = 'Consultant' | 'MLA';
 type NetworkMember = Trainee & { type: MemberType };
 type TypeFilter = 'All' | MemberType;
 type StatusFilter = 'All' | 'Active' | 'Inactive';
@@ -38,7 +38,7 @@ function adminKey(mentor: MentorRowApi) {
   return mentor.admin_id ? String(mentor.admin_id) : UNASSIGNED;
 }
 
-/** Whose scans the pop-up shows: an admin's or mentor's own uploads, or one counselor's / MLA's. */
+/** Whose scans the pop-up shows: an admin's or mentor's own uploads, or one consultant's / MLA's. */
 type ScansTarget = {
   kind: 'admin' | 'mentor' | MemberType;
   id: number;
@@ -139,11 +139,11 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
         getTraineesState(signal),
         getMlasState(signal),
       ]);
-      const counselors = mapTraineesState(traineesState).trainees.map((row) => ({ ...row, type: 'Counselor' as const }));
+      const consultants = mapTraineesState(traineesState).trainees.map((row) => ({ ...row, type: 'Consultant' as const }));
       const mlas = mapMlasState(mlasState).mlas.map((row) => ({ ...row, type: 'MLA' as const }));
       setAdmins(adminRows);
       setMentors(mentorRows);
-      setMembers([...counselors, ...mlas].sort((a, b) => a.name.localeCompare(b.name)));
+      setMembers([...consultants, ...mlas].sort((a, b) => a.name.localeCompare(b.name)));
       setSelectedMentorId((current) => current ?? mentorRows[0]?.id ?? null);
       setLoadError('');
     } catch {
@@ -241,7 +241,7 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
           Network
         </h1>
         <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-          Click an admin or mentor to see their own scans · use the arrows to open an admin's mentors and a mentor's counselors and MLAs.
+          Click an admin or mentor to see their own scans · use the arrows to open an admin's mentors and a mentor's consultants and MLAs.
         </p>
       </div>
       <div className="page-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -272,7 +272,7 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
         {loadError ? (
           <EmptyState title={loadError} description="Check your connection and try again." />
         ) : (
-          <EmptyState title="No admins or mentors yet" description="Create accounts from Member Accounts." />
+          <EmptyState title="No admins or mentors yet" description="Create accounts from Associate Master." />
         )}
       </section>
     );
@@ -373,7 +373,7 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
                                 <span style={{ minWidth: 0, flex: 1 }}>
                                   <span className="mentor-picker-name">{mentor.name}</span>
                                   <span className="mentor-picker-meta">
-                                    {mentor.trainee_count} counselor{mentor.trainee_count === 1 ? '' : 's'} · {mentor.mla_count} MLA
+                                    {mentor.trainee_count} consultant{mentor.trainee_count === 1 ? '' : 's'} · {mentor.mla_count} MLA
                                     {mentor.mla_count === 1 ? '' : 's'}
                                   </span>
                                 </span>
@@ -381,7 +381,7 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
                               <button
                                 type="button"
                                 className="mentor-picker-arrow"
-                                aria-label={`Show ${mentor.name}'s counselors and MLAs (${menteeCount})`}
+                                aria-label={`Show ${mentor.name}'s consultants and MLAs (${menteeCount})`}
                                 aria-pressed={selected}
                                 onClick={() => showMentees(mentor.id)}
                               >
@@ -419,7 +419,7 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
           >
             <div>
               <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: theme['text-primary'] }}>
-                {selectedMentor ? `${selectedMentor.name}'s counselors & MLAs` : 'Counselors & MLAs'}
+                {selectedMentor ? `${selectedMentor.name}'s consultants & MLAs` : 'Consultants & MLAs'}
               </h2>
               <p style={{ margin: '4px 0 0', fontSize: 14, color: theme['text-muted'] }}>
                 {filtered.length} result{filtered.length === 1 ? '' : 's'}
@@ -433,7 +433,7 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
                   setQuery(value);
                   setPage(1);
                 }}
-                placeholder="Search counselors & MLAs"
+                placeholder="Search consultants & MLAs"
                 minWidth={200}
               />
               <select
@@ -445,8 +445,8 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
                 aria-label="Filter by type"
                 style={filterSelectStyle}
               >
-                <option value="All">Counselors & MLAs</option>
-                <option value="Counselor">Counselors</option>
+                <option value="All">Consultants & MLAs</option>
+                <option value="Consultant">Consultants</option>
                 <option value="MLA">MLAs</option>
               </select>
               <select
@@ -482,7 +482,7 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
               <tbody>
                 {pageRows.length === 0 ? (
                   <tr className="mis-data-empty">
-                    <td colSpan={8}>No counselors or MLAs for this mentor.</td>
+                    <td colSpan={8}>No consultants or MLAs for this mentor.</td>
                   </tr>
                 ) : (
                   pageRows.map((row) => (
@@ -645,7 +645,7 @@ function NetworkScansModal({ target, onClose }: { target: ScansTarget | null; on
       ? "This admin hasn't uploaded any scans yet."
       : target?.kind === 'mentor'
         ? "This mentor hasn't uploaded any scans themselves yet."
-        : `No scans uploaded by this ${target?.kind === 'MLA' ? 'MLA' : 'counselor'} yet.`;
+        : `No scans uploaded by this ${target?.kind === 'MLA' ? 'MLA' : 'consultant'} yet.`;
 
   return (
     <MemberScansModal

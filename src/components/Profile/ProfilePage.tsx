@@ -42,14 +42,14 @@ const statusTones: Record<MemberStatus, { color: string; bg: string }> = {
 };
 
 function formatDate(value: string | null | undefined): string {
-  if (!value) return '—';
+  if (!value) return '-';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 function formatMoney(value: number | null | undefined): string {
-  if (value == null) return '—';
+  if (value == null) return '-';
   return `₹${Number(value).toLocaleString('en-IN')}`;
 }
 
@@ -62,11 +62,11 @@ function asStatus(value: string): MemberStatus {
   return 'Active';
 }
 
-/** Trainee-role logins are MLAs unless they are counselor accounts. */
+/** Trainee-role logins are MLAs unless they are consultant accounts. */
 function roleBadgeFor(role: string, isTrainee: boolean, mlaType: string): { label: string; color: string; bg: string } {
   if (role === 'Admin' || role === 'Super Admin') return { label: role, color: metricColors.purple.text, bg: metricColors.purple.bg };
   if (role === 'Mentor') return { label: 'Mentor', color: metricColors.blue.text, bg: metricColors.blue.bg };
-  if (isTrainee) return { label: 'Counselor', color: metricColors.green.text, bg: metricColors.green.bg };
+  if (isTrainee) return { label: 'Consultant', color: metricColors.green.text, bg: metricColors.green.bg };
   if (role === 'Trainee' || role === 'MLA') {
     return { label: mlaType ? `MLA · ${mlaType}` : 'MLA', color: metricColors.green.text, bg: metricColors.green.bg };
   }
@@ -173,7 +173,7 @@ function DetailField({ label, value }: DetailFieldProps) {
 function isBlank(value: string | null | undefined): boolean {
   if (value == null) return true;
   const trimmed = String(value).trim();
-  return trimmed === '' || trimmed === '—';
+  return trimmed === '' || trimmed === '-';
 }
 
 type DetailSectionProps = {
@@ -444,15 +444,15 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
 
   const personalFields = (
     <>
-      <DetailField label="Name" value={profile.name || '—'} />
-      <DetailField label="Mobile 1" value={profile.mobile_1 || '—'} />
+      <DetailField label="Name" value={profile.name || '-'} />
+      <DetailField label="Mobile 1" value={profile.mobile_1 || '-'} />
       {profile.mobile_2 ? <DetailField label="Mobile 2" value={profile.mobile_2} /> : null}
       <DetailField label="Date of Birth" value={formatDate(profile.dob)} />
-      <DetailField label="Country" value={profile.country || '—'} />
-      <DetailField label="City" value={profile.city || '—'} />
-      <DetailField label="State" value={profile.state || '—'} />
-      <DetailField label="Pincode" value={profile.pincode || '—'} />
-      <DetailField label="Address" value={profile.address || '—'} />
+      <DetailField label="Country" value={profile.country || '-'} />
+      <DetailField label="City" value={profile.city || '-'} />
+      <DetailField label="State" value={profile.state || '-'} />
+      <DetailField label="Pincode" value={profile.pincode || '-'} />
+      <DetailField label="Address" value={profile.address || '-'} />
     </>
   );
 
@@ -472,15 +472,15 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
 
   const professionalFields = (
     <>
-      <DetailField label="UID" value={profile.uid || '—'} />
-      <DetailField label="Services" value={profile.services || '—'} />
+      <DetailField label="UID" value={profile.uid || '-'} />
+      <DetailField label="Services" value={profile.services || '-'} />
       <DetailField
         label="Availability"
         value={
           profile.availability ? (
             <Pill label={profile.availability} color={metricColors.blue.text} bg={metricColors.blue.bg} />
           ) : (
-            '—'
+            '-'
           )
         }
       />
@@ -516,7 +516,7 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
           profile.branding ? (
             <Pill label={profile.branding} color={metricColors.purple.text} bg={metricColors.purple.bg} />
           ) : (
-            '—'
+            '-'
           )
         }
       />
@@ -526,12 +526,12 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
           profile.mis_training ? (
             <Pill label={profile.mis_training} color={theme.success} bg={theme['success-bg']} />
           ) : (
-            '—'
+            '-'
           )
         }
       />
-      <DetailField label="Mentored By" value={profile.mentored_by || '—'} />
-      <DetailField label="Admin By" value={profile.admin_by || '—'} />
+      <DetailField label="Mentored By" value={profile.mentored_by || '-'} />
+      <DetailField label="Admin By" value={profile.admin_by || '-'} />
       <DetailField
         label="Remarks"
         value={

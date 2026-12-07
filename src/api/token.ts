@@ -1,4 +1,5 @@
-const TOKEN_KEY = 'midna_auth_token';
+export const TOKEN_STORAGE_KEY = 'midna_auth_token';
+const TOKEN_KEY = TOKEN_STORAGE_KEY;
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);

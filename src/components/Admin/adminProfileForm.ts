@@ -4,7 +4,7 @@ import type {
   AdminVisibilityFieldsPayload,
 } from '../../api/types';
 
-export type MemberRole = 'Super Admin' | 'Admin' | 'Mentor' | 'MLA' | 'Counselor';
+export type MemberRole = 'Super Admin' | 'Admin' | 'Mentor' | 'MLA' | 'Consultant';
 
 export type CreateRole = MemberRole;
 
@@ -19,7 +19,7 @@ export type AdminAccountFormState = {
 export type AdminMembershipFormState = {
   mentoredById: string;
   mlaType: string;
-  /** Subscription tier name from Rights Master (e.g. Silver, Gold). */
+  /** Subscription tier name from Rights Master (e.g. Gold, Diamond). */
   masType: string;
   billing: string;
   doj: string;
@@ -57,7 +57,6 @@ export type MentorOption = {
 
 /** Fallback when Rights Master tiers are not loaded yet. */
 export const tierBilling: Record<string, string> = {
-  Silver: '40',
   Gold: '30',
   Diamond: '25',
   Platinum: '20',
@@ -91,9 +90,9 @@ export function billingDigitsForForm(value: string | null | undefined, fallback:
 }
 
 /** Fallback dropdown labels when Rights Master has not loaded. */
-export const subscriptionTierOptions: string[] = ['Silver', 'Gold', 'Diamond', 'Platinum', 'Radium'];
+export const subscriptionTierOptions: string[] = ['Gold', 'Diamond', 'Platinum', 'Radium'];
 export const brandingOptions = ['MBA', 'CBA', 'OBA'] as const;
-const baseRoleOptions: MemberRole[] = ['Admin', 'Mentor', 'MLA', 'Counselor'];
+const baseRoleOptions: MemberRole[] = ['Admin', 'Mentor', 'MLA', 'Consultant'];
 
 /** Only a Super Admin can grant the Super Admin role; keep it listed when the member already has it. */
 export function roleOptionsFor(viewerIsSuperAdmin: boolean, current?: string): MemberRole[] {
@@ -101,9 +100,9 @@ export function roleOptionsFor(viewerIsSuperAdmin: boolean, current?: string): M
 }
 export const mlaTypeOptions = ['Consultant', 'Life Coach', 'Expert'] as const;
 
-/** MLAs and counselors always work under a mentor. */
+/** MLAs and consultants always work under a mentor. */
 export function roleNeedsMentor(role: string): boolean {
-  return role === 'MLA' || role === 'Counselor';
+  return role === 'MLA' || role === 'Consultant';
 }
 
 export const emptyAccountForm: AdminAccountFormState = {
@@ -128,8 +127,8 @@ export function createFormFilled(account: AdminAccountFormState, membership: Adm
 export const emptyMembershipForm: AdminMembershipFormState = {
   mentoredById: '',
   mlaType: '',
-  masType: 'Silver',
-  billing: tierBilling.Silver,
+  masType: 'Gold',
+  billing: tierBilling.Gold,
   doj: '',
   expiryDate: '',
   opBal: '',
@@ -157,7 +156,7 @@ export const emptyVisibilityForm: AdminVisibilityFormState = {
 };
 
 export function memberToMembershipForm(member: AdminMemberApi): AdminMembershipFormState {
-  const masType = (member.mas_type || 'Silver').trim() || 'Silver';
+  const masType = (member.mas_type || 'Gold').trim() || 'Gold';
   return {
     mentoredById: member.mentored_by_id ? String(member.mentored_by_id) : '',
     mlaType: member.mla_type ?? '',
@@ -184,7 +183,7 @@ export function memberToVisibilityForm(member: AdminMemberApi): AdminVisibilityF
 export function memberDisplayRole(member: Pick<AdminMemberApi, 'role' | 'mentee_type'>): MemberRole {
   if (member.role === 'MLA' || (member.mentee_type || '').toLowerCase() === 'mla') return 'MLA';
   if (member.role === 'Super Admin' || member.role === 'Admin' || member.role === 'Mentor') return member.role;
-  return 'Counselor';
+  return 'Consultant';
 }
 
 export function memberToEditForm(member: AdminMemberApi): AdminEditFormState {

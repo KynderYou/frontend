@@ -13,6 +13,7 @@ type MemberContextValue = {
   member: Member | null;
   setMember: Dispatch<SetStateAction<Member | null>>;
   patchMember: (patch: Partial<Member>) => void;
+  logout?: () => void;
 };
 
 const MemberContext = createContext<MemberContextValue>({
@@ -24,10 +25,12 @@ const MemberContext = createContext<MemberContextValue>({
 export function MemberProvider({
   member,
   setMember,
+  logout,
   children,
 }: {
   member: Member | null;
   setMember: Dispatch<SetStateAction<Member | null>>;
+  logout?: () => void;
   children: ReactNode;
 }) {
   const patchMember = useCallback(
@@ -44,8 +47,8 @@ export function MemberProvider({
   );
 
   const value = useMemo(
-    () => ({ member, setMember, patchMember }),
-    [member, setMember, patchMember],
+    () => ({ member, setMember, patchMember, logout }),
+    [member, setMember, patchMember, logout],
   );
 
   return <MemberContext.Provider value={value}>{children}</MemberContext.Provider>;
@@ -56,8 +59,8 @@ export function useCurrentMember() {
 }
 
 export function useMemberActions() {
-  const { setMember, patchMember } = useContext(MemberContext);
-  return { setMember, patchMember };
+  const { setMember, patchMember, logout } = useContext(MemberContext);
+  return { setMember, patchMember, logout };
 }
 
 /** Trainee login: uploads scans for their mentor; QC check and export stay with the mentor. */
@@ -65,7 +68,7 @@ export function isTraineeLogin(member: Pick<Member, 'role' | 'mentee_type'> | nu
   return member?.role === 'Trainee' && (member.mentee_type ?? '').toLowerCase() === 'trainee';
 }
 
-/** MLA login: Trainee role + mentee_type=mla (distinct from Counselor). */
+/** MLA login: Trainee role + mentee_type=mla (distinct from Consultant). */
 export function isMlaLogin(member: Pick<Member, 'role' | 'mentee_type'> | null | undefined): boolean {
   return member?.role === 'Trainee' && (member.mentee_type ?? '').toLowerCase() === 'mla';
 }

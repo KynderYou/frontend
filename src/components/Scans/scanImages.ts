@@ -14,9 +14,9 @@ export type HandView = {
   groups: FingerprintGroup[];
 };
 
+/** Only the separately uploaded consent card — saved by the backend with this exact label. Zip images never count. */
 export function isConsentImage(image: ScanImage): boolean {
-  const base = image.name.replace(/\.[^.]+$/i, '').toLowerCase();
-  return base === 'photo' || base.startsWith('consent') || /consent/i.test(image.label);
+  return image.label === 'Consent form';
 }
 
 const viewOrder = ['center', 'left', 'right'];
@@ -105,15 +105,6 @@ const VIEW_SUFFIX = {
 } as const;
 
 export type FingerViewTab = keyof typeof VIEW_SUFFIX;
-
-/** Finger code shown on a left/right panel (e.g. L3 on left when active finger is L3 or R3). */
-export function panelFingerForSide(side: 'left' | 'right', activeFinger: string): string {
-  const digit = activeFinger.match(/\d+/)?.[0];
-  if (digit) {
-    return `${side === 'left' ? 'L' : 'R'}${digit}`;
-  }
-  return side === 'left' ? 'L1' : 'R1';
-}
 
 function viewTabFromSuffix(suffix: string): FingerViewTab | null {
   const normalized = suffix.toLowerCase();

@@ -20,3 +20,4 @@ export * from './rightsMaster';
 export * from './statusMaster';
 export * from './scans';
 export * from './trainees';
+export * from './wallet';

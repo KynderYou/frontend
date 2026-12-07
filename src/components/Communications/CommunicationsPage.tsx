@@ -233,7 +233,7 @@ export function CommunicationsPage({
       setPollQuestion('');
       setPollOptions(['', '']);
       setComposeError('');
-      showSuccess('Published — it will show on the dashboard notice board.');
+      showSuccess('Published. It will show on the dashboard notice board.');
       setTab('sent');
       if (mapped) selectThread(mapped.id);
     } catch {
@@ -372,8 +372,8 @@ export function CommunicationsPage({
           <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
             {canPublish
               ? isMentor
-                ? 'Publish to your network only — counselors and MLAs you mentor.'
-                : 'Broadcast notices, optional polls, and reply threads — not a live chat.'
+                ? 'Publish to your network only: consultants and MLAs you mentor.'
+                : 'Broadcast notices, optional polls, and reply threads, not a live chat.'
               : 'View notices shared with you. Only Admin and Mentors can publish.'}
           </p>
         </div>
@@ -797,7 +797,7 @@ function AudiencePanel({
       <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: theme['text-primary'] }}>Who receives this?</h2>
       {isMentor ? (
         <p style={{ margin: 0, fontSize: 14, color: theme['text-secondary'] }}>
-          Mentors can only reach counselors and MLAs in their own network.
+          Mentors can only reach consultants and MLAs in their own network.
         </p>
       ) : null}
       <div className="comm-audience-options">

@@ -46,7 +46,7 @@ function ReviewProof({ review }: { review: ReviewApi }) {
       Open
     </a>
   ) : null;
-  if (!review.file_url) return link ?? <span className="review-row-muted">—</span>;
+  if (!review.file_url) return link ?? <span className="review-row-muted">-</span>;
   if (!src) return <span className="review-row-thumb is-loading" aria-hidden="true" />;
   if (review.kind === 'audio' || review.file_mime?.startsWith('audio/')) {
     return <CompactAudio src={src} label={review.kind_label} />;
@@ -98,7 +98,7 @@ function ReviewRow({ review, showReward, onReward, onDelete }: ReviewRowProps) {
         </span>
       </td>
       <td data-label="Client">
-        <span className="review-row-client">{review.client_name || '—'}</span>
+        <span className="review-row-client">{review.client_name || '-'}</span>
         {review.caption ? <span className="review-row-caption">{review.caption}</span> : null}
       </td>
       <td data-label="Proof">

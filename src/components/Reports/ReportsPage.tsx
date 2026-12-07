@@ -6,8 +6,9 @@ import {
   getMe,
   getMyLedger,
   getMyReports,
+  exemptReport,
+  setReportClientPhone,
   requestCabInputs,
-  submitCabFeedback,
   upgradeReport,
 } from '../../api';
 import { colors, spacing, typography } from '../../styles/theme';
@@ -21,16 +22,16 @@ import { TrashButton } from '../common/TrashButton';
 import { useClientPagination } from '../../hooks/useClientPagination';
 import { NotificationButton } from '../Layout/NotificationButton';
 import { ProfileAvatarButton } from '../Layout/ProfileAvatarButton';
-import { CabModal } from './CabModal';
 import { CabRequestModal } from './CabRequestModal';
 import { DeleteScanModal } from './DeleteScanModal';
 import { downloadReportPdf } from './downloadReportPdf';
-import type { CabFeedbackInput } from '../../api/endpoints/cab';
-import { applyReportUpdate, mapCabFeedback, reportListToRecords } from './reportApiMapper';
+import { applyReportUpdate, reportListToRecords } from './reportApiMapper';
+import { ClientPhoneModal } from './ClientPhoneModal';
 import { type ReportRecord } from './reportTypes';
 import {
   isTopPackage,
   mlaCanDownloadPlan,
+  memberTypeOf,
   mlaDownloadBlockedTitle,
   packageForPlan,
   type ReportPlan,
@@ -60,14 +61,14 @@ type StatusFilter = ReportStatusFilter;
 
 
 const MLA_VIEW_ONLY = "View only: this is your MLA's scan";
-const TRAINEE_VIEW_ONLY = 'View only: ask your mentor to download or change this report';
 
 function reportMetaLine(row: ReportRecord, ready: boolean): string {
-  const size = row.size && row.size !== '—' ? row.size : '';
+  const size = row.size && row.size !== '-' ? row.size : '';
   if (!ready) {
     return row.generatedAt ? `${row.status} since ${row.generatedAt}` : row.status;
   }
-  return [size, row.generatedAt, row.plan].filter(Boolean).join(' · ');
+  const price = row.details.clientPrice ? `your price ${row.details.clientPrice}` : '';
+  return [size, row.generatedAt, row.plan, price].filter(Boolean).join(' · ');
 }
 
 function apiErrorDetail(err: unknown, fallback: string) {
@@ -84,7 +85,7 @@ function apiErrorDetail(err: unknown, fallback: string) {
 type ReportsPageProps = {
   onOpenMobileMenu?: () => void;
   onOpenProfile?: () => void;
-  /** Scan code from a CAB notification — opens that report's CAB feedback modal. */
+  /** Scan code from a notification — filters My Reports to that report. */
   openCabForScan?: string | null;
   onCabOpened?: () => void;
   onOpenLedger?: () => void;
@@ -101,12 +102,12 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
   const [upgradingRecord, setUpgradingRecord] = useState<ReportRecord | null>(null);
-  const [cabRecord, setCabRecord] = useState<ReportRecord | null>(null);
   const [deletingRecord, setDeletingRecord] = useState<ReportRecord | null>(null);
   const currentMember = useCurrentMember();
   const isAdminViewer = isAdminRole(currentMember?.role);
   const isMlaViewer = isMlaLogin(currentMember);
   const mlaType = currentMember?.mla_type ?? '';
+  const viewerType = memberTypeOf(currentMember);
   /** Ledger balance for field members; null for Admin/HO, who have no wallet. */
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [walletChecked, setWalletChecked] = useState(false);
@@ -117,6 +118,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   const [isTrainee, setIsTrainee] = useState(false);
   const [requestingCab, setRequestingCab] = useState<ReportRecord | null>(null);
   const [topUpMessage, setTopUpMessage] = useState<string | null>(null);
+  const [phoneRecord, setPhoneRecord] = useState<ReportRecord | null>(null);
 
   const loadReports = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -171,7 +173,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
     const target = records.find((row) => row.scanId.toLowerCase() === pendingCabScan.toLowerCase());
     setPendingCabScan(null);
     if (target) {
-      setCabRecord(target);
+      setQuery(target.scanId);
     } else {
       showError(`Report ${pendingCabScan} was not found in My Reports.`);
     }
@@ -198,7 +200,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
       total: records.length,
       ready: records.filter((r) => isReportReady(r.status)).length,
       plus: records.filter((r) => packageForPlan(r.plan).id === 'GBPB Plus').length,
-      cab: records.filter((r) => r.cabFeedback).length,
+      cab: records.filter((r) => r.cabRequestedAt).length,
     }),
     [records]
   );
@@ -226,11 +228,14 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
     return 'Upgrade to a higher GBP package';
   };
 
-  /** Mentors also see their MLAs' scans, but only for CAB; the backend refuses other actions on them. */
+  /** Mentors also see their MLAs' scans, but only for CAS; the backend refuses other actions on them. */
   const isMlaRow = (row: ReportRecord) => isMentor && memberId != null && row.ownerId !== memberId;
-  /** Trainees only view their uploads; mentors only view their MLAs' scans. */
-  const isViewOnlyRow = (row: ReportRecord) => isTrainee || isMlaRow(row);
-  const viewOnlyTitle = isTrainee ? TRAINEE_VIEW_ONLY : MLA_VIEW_ONLY;
+  /** Mentors only view their MLAs' scans. */
+  const isViewOnlyRow = (row: ReportRecord) => isMlaRow(row);
+  const viewOnlyTitle = MLA_VIEW_ONLY;
+  /** X report on a small package: Download is replaced by Upgrade until upgraded or exempted. */
+  const casGate = (row: ReportRecord) => Boolean(row.casUpgradeRequired);
+  const casGateTitle = 'X report · upgrade the package or request an exemption to download';
 
   const uploaderLabel = (row: ReportRecord) => {
     if (isTrainee) return 'Uploaded by you';
@@ -240,18 +245,16 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
     return `Uploaded by ${who}${role}${forTrainee}`;
   };
 
-  /** The MLA asks their mentor for CAB inputs with a voice note, once per scan, before any feedback. */
+  /** The MLA asks their mentor for CAS inputs with a voice note, once per scan (also after an automatic CAS). */
   const canRequestCab = (row: ReportRecord) =>
     row.ownerId === memberId &&
     !row.uploadedForTrainee &&
     Boolean(row.cabEligible) &&
-    !row.cabRequestedAt &&
+    !row.cabRequestAudioUrl &&
     !row.cabFeedback;
 
-  const cabDisabled = (row: ReportRecord) => {
-    if (row.uploadedForTrainee || (row.ownerId === memberId && !row.cabEligible)) return true;
-    return row.ownerId !== memberId && !row.cabRequestedAt && !row.cabFeedback;
-  };
+  // Mentors debit requested CAS from the CAS page; here the column only shows its state.
+  const cabDisabled = (row: ReportRecord) => !canRequestCab(row);
 
   const handleRequestCab = async (record: ReportRecord, audio: Blob, filename: string) => {
     try {
@@ -268,37 +271,28 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
 
   const onCabClick = (row: ReportRecord) => {
     if (canRequestCab(row)) setRequestingCab(row);
-    else setCabRecord(row);
   };
 
   const isOwnNonMlaScan = (row: ReportRecord) => row.ownerId === memberId && !row.cabEligible;
 
   const cabTitle = (row: ReportRecord) => {
-    if (isOwnNonMlaScan(row)) return 'Your own scan · CAB is only for scans your MLAs upload';
-    if (row.uploadedForTrainee) return 'Uploaded by the mentor for a counselor — no CAB';
-    if (canRequestCab(row)) return 'Record a voice note asking your mentor for CAB inputs';
-    if (row.cabFeedback) return `CAB feedback · ${row.cabFeedback.status}`;
-    if (row.ownerId === memberId) {
-      return `Requested ${row.cabRequestedAt} · once your mentor shares inputs, click to give feedback`;
+    if (isOwnNonMlaScan(row)) return 'Your own scan · CAS is only for scans your mentees upload';
+    if (row.uploadedForTrainee) return 'Uploaded by a consultant · CAS is raised when the X report is upgraded';
+    if (canRequestCab(row)) {
+      return row.cabRequestedAt
+        ? 'CAS was raised on upgrade · record a voice note for your mentor'
+        : 'Record a voice note asking your mentor for CAS inputs';
     }
-    if (row.cabRequestedAt) return `The MLA requested CAB inputs on ${row.cabRequestedAt} · click to listen`;
-    return 'The MLA has not requested CAB inputs yet';
+    if (row.ownerId === memberId) return `CAS requested ${row.cabRequestedAt ?? ''} · your mentor shares inputs personally`;
+    if (row.cabRequestedAt) return `CAS requested on ${row.cabRequestedAt} · debit it from MIS · CAS`;
+    return 'CAS not requested yet';
   };
 
   const cabLabel = (row: ReportRecord) => {
     if (isOwnNonMlaScan(row)) return 'Own scan';
-    if (row.uploadedForTrainee) return 'Uploaded by counselor';
-    if (canRequestCab(row)) return 'Request';
-    const status = row.cabFeedback?.status;
-    if (row.ownerId !== memberId) {
-      if (status === 'Approved') return 'Approved ✓';
-      if (status === 'Pending') return 'Awaiting approval';
-      if (status === 'Rejected') return 'Rejected';
-      return row.cabRequestedAt ? 'Requested' : 'Not requested';
-    }
-    if (status === 'Approved') return 'Feedback ✓';
-    if (status === 'Pending') return 'Feedback sent';
-    if (status === 'Rejected') return 'Resubmit';
+    if (row.uploadedForTrainee) return row.cabRequestedAt ? 'Requested ✓' : 'Consultant scan';
+    if (canRequestCab(row)) return row.cabRequestedAt ? 'Add voice note' : 'Request';
+    if (row.ownerId !== memberId) return row.cabRequestedAt ? 'Requested' : 'Not requested';
     return 'Requested ✓';
   };
 
@@ -309,6 +303,10 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
     }
     if (mlaDownloadBlocked(record)) {
       showError(mlaDownloadBlockedTitle(mlaType, record.plan));
+      return;
+    }
+    if (record.flaggedX && !record.details.phone.trim()) {
+      setPhoneRecord(record);
       return;
     }
     try {
@@ -322,6 +320,17 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
         return;
       }
       showError(detail);
+    }
+  };
+
+  const handleSavePhone = async (record: ReportRecord, phone: string) => {
+    try {
+      const updated = await setReportClientPhone(record.numericId, phone);
+      setRecords((prev) => applyReportUpdate(prev, updated));
+      setPhoneRecord(null);
+      await handleDownload({ ...record, details: { ...record.details, phone } });
+    } catch (err) {
+      showError(apiErrorDetail(err, 'Could not save the mobile number.'));
     }
   };
 
@@ -342,15 +351,17 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
     }
   };
 
-  const handleCabFeedback = async (record: ReportRecord, input: CabFeedbackInput) => {
+  const handleExempt = async (record: ReportRecord) => {
+    if (submitting) return;
+    setSubmitting(true);
     try {
-      const cabFeedback = mapCabFeedback(await submitCabFeedback(record.scanId, input));
-      setRecords((prev) => prev.map((row) => (row.id === record.id ? { ...row, cabFeedback } : row)));
-      showSuccess(`Feedback for scan ${record.scanId} sent to your admin for approval.`);
-      return true;
+      const updated = await exemptReport(record.numericId);
+      setRecords((prev) => applyReportUpdate(prev, updated));
+      showSuccess(`Exemption recorded for ${record.scanId}. ${record.casExemptionAmount ?? ''} debited from My Wallet.`.trim());
     } catch (err) {
-      showError(apiErrorDetail(err, 'Could not submit feedback. Please try again.'));
-      return false;
+      showError(apiErrorDetail(err, 'Could not record the exemption. Please try again.'));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -424,6 +435,11 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
         </div>
 
         <footer className="reports-card-actions">
+          {casGate(row) ? (
+            <button type="button" className="reports-card-download" title={casGateTitle} onClick={() => setUpgradingRecord(row)}>
+              Upgrade
+            </button>
+          ) : (
           <button
             type="button"
             className="reports-card-download"
@@ -438,6 +454,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
             </svg>
             Download
           </button>
+          )}
 
           <div className="reports-card-tools">
             <button
@@ -456,8 +473,8 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
             <button
               type="button"
               className="reports-tool-btn reports-tool-upgrade"
-              disabled={isViewOnlyRow(row) || topPlan || !canUseActions}
-              title={isViewOnlyRow(row) ? viewOnlyTitle : upgradeTitle(topPlan)}
+              disabled={casGate(row) ? false : isViewOnlyRow(row) || topPlan || !canUseActions}
+              title={casGate(row) ? casGateTitle : isViewOnlyRow(row) ? viewOnlyTitle : upgradeTitle(topPlan)}
               onClick={() => setUpgradingRecord(row)}
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -516,15 +533,15 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
             <th className="col-center">AI Report</th>
             <th className="col-center">Upgrade</th>
             <th className="col-center">
-              CAB
-              <InfoTip label="About CAB feedback">
+              CAS
+              <InfoTip label="About CAS">
                 <p>
-                  <strong>CAB – Counselling Audio Byte.</strong> If you need help with a report, you can request a
-                  counselling audio byte from your mentor. Every Flag X scan must be counselled with an audio byte.
+                  <strong>CAS.</strong> X reports on GBP Adult or GBP Basic must be upgraded or exempted before
+                  download. Upgrading raises CAS to your mentor automatically; you can also record a voice note here.
                 </p>
                 <p>
-                  Once you receive the audio byte on WhatsApp or another channel, rate it here. Your mentor is credited
-                  after your admin approves your feedback.
+                  Your mentor shares inputs personally, then debits head office from MIS · CAS. Exemption debits 5% of
+                  the MRP from My Wallet as a non-compliance debit.
                 </p>
               </InfoTip>
             </th>
@@ -547,8 +564,8 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
                   <span className="scans-table-file-static">{row.scanId}</span>
                   <span className="scans-table-meta reports-uploader">{uploaderLabel(row)}</span>
                 </td>
-                <td data-label="Name">{row.details.name || '—'}</td>
-                <td data-label="Gender">{row.details.gender || '—'}</td>
+                <td data-label="Name">{row.details.name || '-'}</td>
+                <td data-label="Gender">{row.details.gender || '-'}</td>
                 <td data-label="Report">
                   <span className="scans-table-file-static">{row.reportName}</span>
                   <span className="scans-table-meta">
@@ -561,15 +578,26 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
                   </span>
                 </td>
                 <td data-label="Download">
-                  <button
-                    type="button"
-                    className="scans-action-btn scans-action-export"
-                    disabled={downloadLocked(row, ready)}
-                    title={isViewOnlyRow(row) ? viewOnlyTitle : downloadTitle(row, ready)}
-                    onClick={() => void handleDownload(row)}
-                  >
-                    Download
-                  </button>
+                  {casGate(row) ? (
+                    <button
+                      type="button"
+                      className="scans-action-btn reports-action-upgrade"
+                      title={casGateTitle}
+                      onClick={() => setUpgradingRecord(row)}
+                    >
+                      Upgrade
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="scans-action-btn scans-action-export"
+                      disabled={downloadLocked(row, ready)}
+                      title={isViewOnlyRow(row) ? viewOnlyTitle : downloadTitle(row, ready)}
+                      onClick={() => void handleDownload(row)}
+                    >
+                      Download
+                    </button>
+                  )}
                 </td>
                 <td data-label="AI Report">
                   <button
@@ -585,14 +613,14 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
                   <button
                     type="button"
                     className="scans-action-btn reports-action-upgrade"
-                    disabled={isViewOnlyRow(row) || topPlan || !canUseActions}
-                    title={isViewOnlyRow(row) ? viewOnlyTitle : upgradeTitle(topPlan)}
+                    disabled={casGate(row) ? false : isViewOnlyRow(row) || topPlan || !canUseActions}
+                    title={casGate(row) ? casGateTitle : isViewOnlyRow(row) ? viewOnlyTitle : upgradeTitle(topPlan)}
                     onClick={() => setUpgradingRecord(row)}
                   >
                     {topPlan ? 'GBPB Plus' : 'Upgrade'}
                   </button>
                 </td>
-                <td data-label="CAB">
+                <td data-label="CAS">
                   <button
                     type="button"
                     className="scans-action-btn reports-action-cab"
@@ -643,7 +671,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
             {isAdminViewer ? 'Reports' : 'My Reports'}
           </h1>
           <p className="page-subtitle" style={{ margin: '8px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            All your scans and their reports — download, upgrade, give CAB feedback, or delete a scan. AI reports are coming soon.
+            All your scans and their reports: download, upgrade, request CAS, or delete a scan. AI reports are coming soon.
           </p>
         </div>
 
@@ -706,7 +734,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
           </span>
           <div>
             <span className="reports-stat-value">{stats.cab}</span>
-            <span className="reports-stat-label">CAB feedback</span>
+            <span className="reports-stat-label">CAS requested</span>
           </div>
         </div>
       </div>
@@ -718,8 +746,8 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
             <h2 className="scans-card-title">My scans</h2>
             <p className="scans-card-sub">
               {walletRequired
-                ? 'CAB = Counselling Audio Byte (sent on WhatsApp) · MLAs rate it under CAB · actions need a funded wallet (HO exempt)'
-                : 'CAB = Counselling Audio Byte (sent on WhatsApp) · MLAs rate it under CAB'}
+                  ? 'X reports on GBP Adult or GBP Basic need an upgrade or exemption before download · actions need a funded ledger (HO exempt)'
+                  : 'X reports on GBP Adult or GBP Basic need an upgrade or exemption before download'}
             </p>
           </div>
 
@@ -819,25 +847,20 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
         record={upgradingRecord}
         onClose={() => setUpgradingRecord(null)}
         onConfirm={handleUpgrade}
+        onExempt={(record) => void handleExempt(record)}
+        memberType={viewerType}
       />
       <TopUpRequiredModal message={topUpMessage} onClose={() => setTopUpMessage(null)} onTopUp={onOpenLedger} />
       <CabRequestModal
         key={requestingCab?.id ?? 'none'}
         record={requestingCab} onClose={() => setRequestingCab(null)} onSend={handleRequestCab} />
-      <CabModal
-        key={cabRecord?.id ?? 'none'}
-        open={Boolean(cabRecord)}
-        record={cabRecord}
-        isOwner={cabRecord != null && cabRecord.ownerId === memberId}
-        onClose={() => setCabRecord(null)}
-        onSubmit={handleCabFeedback}
-      />
       <DeleteScanModal
         open={Boolean(deletingRecord)}
         record={deletingRecord}
         onClose={() => setDeletingRecord(null)}
         onConfirm={handleDelete}
       />
+      <ClientPhoneModal record={phoneRecord} onClose={() => setPhoneRecord(null)} onSave={handleSavePhone} />
       {flagTip.tooltip}
     </section>
   );

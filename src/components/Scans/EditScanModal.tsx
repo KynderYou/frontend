@@ -2,12 +2,7 @@ import { useEffect, useState } from 'react';
 import { colors } from '../../styles/theme';
 import type { ScanDetails } from './scanTypes';
 import { ScanDetailsFields } from './ScanDetailsFields';
-import {
-  normalizeClientType,
-  phoneRequiredFor,
-  scanDetailsComplete,
-  type HasClientMobile,
-} from './scanDetails';
+import { normalizeClientType, scanDetailsComplete } from './scanDetails';
 
 const theme = colors.light;
 
@@ -35,9 +30,6 @@ export function EditScanModal({
     ...initial,
     clientType: normalizeClientType(initial.clientType),
   }));
-  const [hasClientMobile, setHasClientMobile] = useState<HasClientMobile>(() =>
-    initial.phone.trim() ? 'yes' : 'no',
-  );
 
   useEffect(() => {
     if (!open) return;
@@ -58,13 +50,12 @@ export function EditScanModal({
         ...initial,
         clientType: normalizeClientType(initial.clientType),
       });
-      setHasClientMobile(initial.phone.trim() ? 'yes' : 'no');
     }
   }, [open, initial]);
 
   if (!open) return null;
 
-  const canSave = scanDetailsComplete(form, hasClientMobile);
+  const canSave = scanDetailsComplete(form);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,9 +66,10 @@ export function EditScanModal({
       referredBy: form.referredBy,
       name: form.name.trim(),
       age: form.age.trim(),
-      phone: phoneRequiredFor(hasClientMobile) ? form.phone.trim() : '',
+      phone: form.phone.trim(),
       gender: form.gender,
       mrp: form.mrp,
+      clientPrice: form.clientPrice ?? '',
     });
     onClose();
   };
@@ -105,6 +97,7 @@ export function EditScanModal({
             <p className="modal-subtitle">
               Save keeps details on your side. Use Export in the table row to send to Head Office.
             </p>
+            <p className="modal-subtitle">Fields marked <span className="form-required">*</span> are mandatory.</p>
           </div>
           <button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -120,8 +113,6 @@ export function EditScanModal({
               value={form}
               onChange={setForm}
               traineeNames={traineeNames}
-              hasClientMobile={hasClientMobile}
-              onHasClientMobileChange={setHasClientMobile}
               hideReferredBy={hideReferredBy}
             />
           </div>

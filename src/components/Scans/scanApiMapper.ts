@@ -5,7 +5,7 @@ export function mlaScanToRecord(scan: MlaScan): ScanRecord {
   return {
     id: String(scan.id),
     scanId: scan.scan_code,
-    fileName: scan.file_name || '—',
+    fileName: scan.file_name || '-',
     fileUrl: scan.file_url ?? undefined,
     size: scan.size,
     uploadedAt: scan.uploaded_at,
@@ -19,6 +19,7 @@ export function mlaScanToRecord(scan: MlaScan): ScanRecord {
       phone: scan.details.phone,
       gender: scan.details.gender,
       mrp: scan.details.mrp,
+      clientPrice: scan.details.client_price ?? '',
     },
     detailsSaved: scan.details_saved,
     exported: scan.exported,
@@ -40,6 +41,7 @@ export function detailsToUpdatePayload(details: ScanDetails) {
     client_type: details.clientType,
     referred_by: details.referredBy,
     mrp: details.mrp,
+    client_price: details.clientPrice ?? '',
   };
 }
 

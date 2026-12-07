@@ -11,6 +11,7 @@ function mapDetails(details: ReportRecordApi['details']) {
     phone: details.phone,
     gender: details.gender,
     mrp: details.mrp,
+    clientPrice: details.client_price ?? '',
   };
 }
 
@@ -46,6 +47,9 @@ export function reportToRecord(report: ReportRecordApi): ReportRecord {
     billingPercent: report.billing_percent ?? 0,
     cabRequestedAt: report.cab_requested_at ?? undefined,
     cabRequestAudioUrl: report.cab_request_audio_url ?? undefined,
+    casUpgradeRequired: Boolean(report.cas_upgrade_required),
+    casExempted: Boolean(report.cas_exempted),
+    casExemptionAmount: report.cas_exemption_amount || undefined,
   };
 }
 

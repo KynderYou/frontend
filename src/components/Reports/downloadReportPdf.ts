@@ -66,7 +66,7 @@ export async function downloadReportPdf(record: ReportRecord) {
     return;
   }
 
-  const blob = buildPreviewPdf('Midna Global - DMIT Report', [
+  const blob = buildPreviewPdf('Midna Global - Report', [
     `Scan Id: ${record.scanId}`,
     `Client: ${record.details.name || '-'}`,
     `Age: ${record.details.age || '-'}    Gender: ${record.details.gender || '-'}`,

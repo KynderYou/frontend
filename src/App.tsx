@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import './App.css';
 import { getMe, getToken, logout as apiLogout } from './api';
+import { TOKEN_STORAGE_KEY } from './api/token';
 import type { Member } from './api';
 import { getThemeCssVars } from './styles/theme';
 import { Sidebar } from './components/Layout/Sidebar';
@@ -17,6 +18,7 @@ import { primarySoftGate, viewForGate } from './utils/loginGates';
 import { HomeDashboard } from './components/Home/HomeDashboard';
 import { ProfilePage } from './components/Profile/ProfilePage';
 import { LedgerPage } from './components/Ledger/LedgerPage';
+import { WalletPage } from './components/Ledger/WalletPage';
 import { ScansHoPage } from './components/Scans/ScansHoPage';
 import { ReportsPage } from './components/Reports/ReportsPage';
 import { AuthPage } from './components/Auth/AuthPage';
@@ -99,7 +101,7 @@ function writeHash(
   if (view === 'mis-scans' && options.misScanCode) {
     params.set('scan', options.misScanCode);
   }
-  if ((view === 'mis-cab' || view === 'reports') && options.misScanCode) {
+  if ((view === 'mis-cab' || view === 'reports' || view === 'scans') && options.misScanCode) {
     params.set('scan', options.misScanCode);
   }
   const query = params.toString();
@@ -178,7 +180,7 @@ function App() {
       setTopUpId(null);
       return;
     }
-    if ((nextView === 'mis-cab' || nextView === 'reports') && target) {
+    if ((nextView === 'mis-cab' || nextView === 'reports' || nextView === 'scans') && target) {
       setMisScanCode(target);
       setThreadId(null);
       setTopUpId(null);
@@ -188,6 +190,18 @@ function App() {
     setTopUpId(null);
     setMisScanCode(null);
   };
+
+  const clearMisScanCode = useCallback(() => setMisScanCode(null), []);
+
+  // The login token is shared by every tab: if another tab signs in as someone else (or out), reload so
+  // this tab never shows one member's name over another member's data.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === TOKEN_STORAGE_KEY) window.location.reload();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const openCommunicationThread = (id: string) => {
     setThreadId(id);
@@ -276,7 +290,7 @@ function App() {
 
   return (
     <ToastProvider>
-      <MemberProvider member={member} setMember={setMember}>
+      <MemberProvider member={member} setMember={setMember} logout={handleLogout}>
       {!isAuthenticated ? (
         isVerifyEmailRoute ? (
           <VerifyEmailPage
@@ -338,6 +352,11 @@ function App() {
                 onOpenMobileMenu={() => setMobileMenuOpen(true)}
                 onOpenProfile={() => navigate('profile')}
               />
+            ) : view === 'wallet' ? (
+              <WalletPage
+                onOpenMobileMenu={() => setMobileMenuOpen(true)}
+                onOpenProfile={() => navigate('profile')}
+              />
             ) : view === 'scans' ? (
               <ScansHoPage
                 isAdmin={isAdminRole(member?.role)}
@@ -346,6 +365,8 @@ function App() {
                 onOpenMobileMenu={() => setMobileMenuOpen(true)}
                 onOpenProfile={() => navigate('profile')}
                 onOpenLedger={() => navigate('ledger')}
+                openScanCode={misScanCode}
+                onScanOpened={clearMisScanCode}
               />
             ) : view === 'reports' ? (
               <ReportsPage

@@ -6,7 +6,7 @@ import {
   normalizeMainPattern,
   subPatternsForMain,
 } from './fingerprintPatterns';
-import { buildFingerViewIndex, findFingerViewImage, panelFingerForSide, type FingerViewTab } from './scanImages';
+import { buildFingerViewIndex, findFingerViewImage, type FingerViewTab } from './scanImages';
 import type { ScanImage } from './scanTypes';
 
 const LEFT_FINGERS = ['L1', 'L2', 'L3', 'L4', 'L5'] as const;
@@ -63,6 +63,7 @@ type ProcessScanModalProps = {
   onClose: () => void;
   onAccept?: (payload: ProcessScanPayload) => void;
   onReject?: (payload: ProcessScanPayload) => void;
+  /** Preprocess only: send the scan to Process without entering patterns. */
   onComplete?: (payload: ProcessScanPayload) => void;
   onReview?: (payload: ProcessScanPayload) => void;
   onConfirmFlag?: (payload: ProcessScanPayload) => void;
@@ -121,8 +122,14 @@ function RidgeInput({
   );
 }
 
-/** Mirrors the backend Flag X rule: (URC + 3) < RRC. */
-function isFlaggedRidge(urc: string, rrc: string): boolean {
+// Mirrors the backend: ULOOP and ARCH take URC only and never flag X; RLOOP takes RRC only and always flags X.
+const URC_ONLY_PATTERNS = ['ULOOP', 'ARCH'];
+const RRC_ONLY_PATTERNS = ['RLOOP'];
+
+/** Mirrors the backend Flag X rule: RLOOP always; otherwise (URC + 3) < RRC for patterns that take both counts. */
+function isFlaggedRidge(urc: string, rrc: string, main: string): boolean {
+  if (RRC_ONLY_PATTERNS.includes(main)) return true;
+  if (URC_ONLY_PATTERNS.includes(main)) return false;
   if (urc.trim() === '' || rrc.trim() === '') return false;
   return Number(urc) + 3 < Number(rrc);
 }
@@ -375,7 +382,9 @@ function FingerprintPanel({
   imagesLoading?: boolean;
   imageIndex?: Map<string, ScanImage>;
 }) {
-  const fingerBadge = panelFingerForSide(side, activeFinger);
+  // Both panels show the same finger (two angles of it); the hand decides corner order.
+  const fingerBadge = activeFinger;
+  const isRightHand = activeFinger.startsWith('R');
   const activeImage = findFingerViewImage(images ?? [], fingerBadge, activeView, imageIndex);
   const slot = Number.parseInt(fingerBadge.slice(1), 10) || 1;
   const rrcLabel = (
@@ -388,7 +397,7 @@ function FingerprintPanel({
       URC{showCornerValues ? `: ${urc || '0'}` : ''}
     </span>
   );
-  const cornerLabels = side === 'right' ? [urcLabel, rrcLabel] : [rrcLabel, urcLabel];
+  const cornerLabels = isRightHand ? [urcLabel, rrcLabel] : [rrcLabel, urcLabel];
 
   return (
     <div className={`process-scan-panel process-scan-panel-${side}`}>
@@ -444,8 +453,8 @@ export function ProcessScanModal({
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [finger, setFinger] = useState('L1');
-  const [leftView, setLeftView] = useState<FingerViewTab>('C');
-  const [rightView, setRightView] = useState<FingerViewTab>('C');
+  const [leftView, setLeftView] = useState<FingerViewTab>('L');
+  const [rightView, setRightView] = useState<FingerViewTab>('R');
   const [mainPattern, setMainPattern] = useState('');
   const [subPattern, setSubPattern] = useState('');
   const [fingerEntries, setFingerEntries] = useState<Record<string, FingerEntry>>({});
@@ -489,8 +498,8 @@ export function ProcessScanModal({
       ...EMPTY_RIDGES,
     };
     setFinger(startFinger);
-    setLeftView('C');
-    setRightView('C');
+    setLeftView('L');
+    setRightView('R');
     setFingerEntries(seeded);
     setMainPattern(startEntry.main);
     setSubPattern(startEntry.sub);
@@ -517,13 +526,14 @@ export function ProcessScanModal({
   const showCornerValues = showRidgeFields;
   const showFlaggedFingers = showRidgeFields;
 
-  const isUloop = mainPattern === 'ULOOP';
+  const urcOnly = URC_ONLY_PATTERNS.includes(mainPattern);
+  const rrcOnly = RRC_ONLY_PATTERNS.includes(mainPattern);
 
   const currentFingerEntry = (): FingerEntry => ({
     main: mainPattern,
     sub: subPattern,
-    urc,
-    rrc: isUloop ? '0' : rrc,
+    urc: rrcOnly ? '0' : urc,
+    rrc: urcOnly ? '0' : rrc,
     lfo,
   });
 
@@ -539,8 +549,10 @@ export function ProcessScanModal({
 
   const ridgeCountsFilled = (entry?: FingerEntry | null) => {
     if (!entry) return false;
-    // Mirrors the backend: ULOOP takes URC only (RRC is stored as 0).
-    return isValidRidge(entry.urc) && (entry.main === 'ULOOP' || isValidRidge(entry.rrc));
+    return (
+      (RRC_ONLY_PATTERNS.includes(entry.main) || isValidRidge(entry.urc)) &&
+      (URC_ONLY_PATTERNS.includes(entry.main) || isValidRidge(entry.rrc))
+    );
   };
 
   /** Process step: patterns + URC + RRC (same green chip as preprocess after Next). */
@@ -555,7 +567,7 @@ export function ProcessScanModal({
   const fingerFlagged = (fingerId: string) => {
     if (!showFlaggedFingers) return false;
     const entry = mergedFingerEntries()[fingerId];
-    return Boolean(entry && isFlaggedRidge(entry.urc, entry.rrc));
+    return Boolean(entry && isFlaggedRidge(entry.urc, entry.rrc, entry.main));
   };
   const flaggedFingers = ALL_FINGERS.filter((fingerId) => fingerFlagged(fingerId));
   const showFlagBanner = isReview && flaggedFingers.length > 0;
@@ -702,7 +714,7 @@ export function ProcessScanModal({
               </p>
             ) : (
               <p className="process-scan-view-hint">
-                Patterns from preprocess are shown per finger — edit if needed · enter URC and RRC ({RIDGE_MIN}–
+                Patterns from preprocess are shown per finger. Edit if needed · enter URC and RRC ({RIDGE_MIN}–
                 {RIDGE_MAX}) for each finger
               </p>
             )}
@@ -773,15 +785,17 @@ export function ProcessScanModal({
 
             {showRidgeFields ? (
               <div className="process-scan-ridge-grid">
-                <RidgeInput label="URC" ariaLabel="Ulnar Ridge Count" value={urc} onChange={setUrc} />
-                {isUloop ? null : <RidgeInput label="RRC" ariaLabel="Radial Ridge Count" value={rrc} onChange={setRrc} />}
+                {rrcOnly ? null : <RidgeInput label="URC" ariaLabel="Ulnar Ridge Count" value={urc} onChange={setUrc} />}
+                {urcOnly ? null : <RidgeInput label="RRC" ariaLabel="Radial Ridge Count" value={rrc} onChange={setRrc} />}
                 {nextFingerButton}
               </div>
             ) : null}
 
             {fingerFlagged(finger) ? (
               <p className="form-field-error process-scan-flag-error" role="alert">
-                Flag X on {finger}: RRC {rrc} is more than URC {urc} + 3
+                {rrcOnly
+                  ? `Flag X on ${finger}: RLOOP is always flagged X`
+                  : `Flag X on ${finger}: RRC ${rrc} is more than URC ${urc} + 3`}
               </p>
             ) : null}
 
@@ -971,7 +985,7 @@ export function ProcessScanModal({
                 <>
                   <p className="reports-delete-warning">
                     The scan leaves Process Scan completely and goes back to the uploader as “Rejected by H.O”. They
-                    must fix it in Upload Scan, mark QC and export it again. Patterns and counts entered here are
+                    must fix it in Upload Scan, verify it and export it again. Patterns and counts entered here are
                     discarded.
                   </p>
                   <label className="form-field process-scan-reject-reason">
@@ -990,7 +1004,7 @@ export function ProcessScanModal({
                 <p className="reports-delete-warning">
                   RRC is more than URC + 3 on <strong>{flaggedFingers.join(', ')}</strong>.{' '}
                   {isReview
-                    ? 'Moving to Download confirms Flag X: this client must have CAB support before counselling.'
+                    ? 'Moving to Download confirms Flag X: this client must have CAS support before counselling.'
                     : 'This scan will be marked Flag X and go to Review for H.O confirmation.'}{' '}
                   Check the numbers before continuing.
                 </p>

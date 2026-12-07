@@ -100,7 +100,7 @@ export function PlaceholderPage({ title, subtitle, actions = [], onOpenMobileMen
           </div>
           <span style={{ fontSize: 14, fontWeight: 600, color: theme['text-secondary'] }}>This section is coming soon</span>
           <span style={{ fontSize: 13, textAlign: 'center', maxWidth: 360 }}>
-            We&apos;ll build out {title} here next — layout and data wiring are still in progress.
+            We&apos;ll build out {title} here next. Layout and data wiring are still in progress.
           </span>
         </div>
       </div>

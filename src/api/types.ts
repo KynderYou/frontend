@@ -35,6 +35,8 @@ export type MemberNav = {
   dashboard?: boolean;
   ledger?: boolean;
   mis?: boolean;
+  wallet?: boolean;
+  mis_network?: boolean;
 };
 
 export type Member = {
@@ -180,6 +182,7 @@ export type MlaScanDetails = {
   phone: string;
   gender: string;
   mrp: string;
+  client_price?: string;
 };
 
 export type MlaScanImage = {
@@ -213,6 +216,7 @@ export type MlaScanUpdatePayload = {
   phone?: string;
   gender?: string;
   mrp?: string;
+  client_price?: string;
 };
 
 export type HoScan = {
@@ -360,6 +364,7 @@ export type ReportDetailsApi = {
   phone: string;
   gender: string;
   mrp: string;
+  client_price?: string;
 };
 
 export type ReportCabFeedbackApi = {
@@ -389,6 +394,10 @@ export type ReportRecordApi = {
   cab_requested_at?: string | null;
   cab_request_audio_url?: string | null;
   billing_percent?: number;
+  /** Consultant / Life Coach must upgrade or exempt this X report before downloading. */
+  cas_upgrade_required?: boolean;
+  cas_exempted?: boolean;
+  cas_exemption_amount?: string;
 };
 
 export type MentorApi = {
@@ -535,7 +544,7 @@ export type LedgerData = {
   company_wide?: boolean;
   available_balance?: number;
   available_balance_display?: string;
-  /** Balance that gates scan upload (mentor's for counselors). */
+  /** Balance that gates scan upload (mentor's for consultants). */
   upload_gate_balance?: number | null;
   company_entries?: CompanyLedgerEntryApi[];
   super_admin?: boolean;
@@ -559,30 +568,6 @@ export type CompanyLedgerEntryApi = {
 };
 
 export type CabFeedbackStatus = 'Pending' | 'Approved' | 'Rejected';
-
-export type CabFeedbackApi = {
-  id: number;
-  scan_code: string;
-  client_name: string;
-  mentee_id: number;
-  mentee_name: string;
-  mentee_billing: string;
-  mentor_id: number | null;
-  mentor_name: string;
-  mrp: string;
-  rating: number;
-  comments: string;
-  audio_url?: string | null;
-  status: CabFeedbackStatus;
-  credit_amount: string;
-  submitted_at: string;
-  reviewed_at?: string | null;
-};
-
-export type CabStateApi = {
-  feedback: CabFeedbackApi[];
-  company_balance?: string | null;
-};
 
 export type MisContributorApi = {
   id: number;
@@ -878,4 +863,41 @@ export type StatusMasterInput = {
 
 export type StatusMasterList = {
   items: StatusMaster[];
+};
+
+export type WalletData = {
+  credits: LedgerEntryRow[];
+  debits: LedgerEntryRow[];
+  credits_total: number;
+  credits_display: string;
+  debits_total: number;
+  debits_display: string;
+  balance: number;
+  balance_display: string;
+  people: { id: number; name: string; role: string }[];
+  viewing_member_id?: number | null;
+  viewing_name?: string | null;
+  can_transfer: boolean;
+};
+
+export type CasRowApi = {
+  scan_id: number;
+  scan_code: string;
+  name: string;
+  gender: string;
+  age: string;
+  mentee_name: string;
+  plan: string;
+  mrp: string;
+  report_status: string;
+  report_file_url: string | null;
+  flagged_x: boolean;
+  requested_at: string;
+  audio_url: string | null;
+  debit_amount: string;
+};
+
+export type CasStateApi = {
+  rows: CasRowApi[];
+  can_debit: boolean;
 };

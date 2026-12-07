@@ -15,6 +15,7 @@ import {
   LuAward,
   LuShieldCheck,
   LuBadgeCheck,
+  LuPiggyBank,
 } from 'react-icons/lu';
 import type { MemberNav } from '../../api/types';
 
@@ -23,11 +24,12 @@ export const navItems = [
   { id: 'dashboard', label: 'Dashboard', Icon: LuLayoutDashboard, section: 'Menu', navKey: 'dashboard' as const },
   { id: 'scans', label: 'Scans', Icon: LuScanLine, section: 'Scans' },
   { id: 'ledger', label: 'My Ledger', Icon: LuWallet, section: 'Operations', navKey: 'ledger' as const },
+  { id: 'wallet', label: 'My Wallet', Icon: LuPiggyBank, section: 'Operations', navKey: 'wallet' as const },
   { id: 'reports', label: 'My Reports', Icon: LuFileText, section: 'Operations' },
   { id: 'network', label: 'Network', Icon: LuNetwork, section: 'Operations', navKey: 'ho_mlas' as const },
   {
     id: 'mentor-trainees',
-    label: 'My Counselors',
+    label: 'My Consultants',
     Icon: LuUsers,
     section: 'Operations',
     navKey: 'mentor_trainees' as const,
@@ -39,14 +41,14 @@ export const navItems = [
     section: 'Operations',
     navKey: 'mentor_mlas' as const,
   },
-  { id: 'mis-cab', label: 'CAB', Icon: LuClipboardList, section: 'MIS', navKey: 'mis_cab' as const },
+  { id: 'mis-cab', label: 'CAS', Icon: LuClipboardList, section: 'MIS', navKey: 'mis_cab' as const },
   { id: 'mis-communications', label: 'Communications', Icon: LuMessageSquare, section: 'MIS', navKey: 'mis' as const },
-  { id: 'mis-network', label: 'Network Performance', Icon: LuActivity, section: 'MIS', navKey: 'mis' as const },
+  { id: 'mis-network', label: 'Network Performance', Icon: LuActivity, section: 'MIS', navKey: 'mis_network' as const },
   { id: 'mis-scans', label: 'Scan Archive', Icon: LuSearch, section: 'MIS', navKey: 'mis' as const },
   { id: 'mis-reviews', label: 'Reviews', Icon: LuMessageSquareQuote, section: 'MIS', navKey: 'mis' as const },
   {
     id: 'admin-members',
-    label: 'Member Accounts',
+    label: 'Associate Master',
     Icon: LuUserPlus,
     section: 'Admin',
     navKey: 'admin_members' as const,
@@ -107,7 +109,7 @@ type NavItem = (typeof navItems)[number];
 type NavKey = keyof MemberNav;
 
 /** Flags older API responses may omit — default to visible. */
-const DEFAULT_VISIBLE = new Set<NavKey>(['mis_cab', 'scans_mla', 'dashboard', 'ledger', 'mis']);
+const DEFAULT_VISIBLE = new Set<NavKey>(['mis_cab', 'scans_mla', 'dashboard', 'ledger', 'mis', 'wallet']);
 
 function navAllows(nav: MemberNav, key: NavKey): boolean {
   const value = nav[key];
@@ -129,7 +131,7 @@ function itemAllowed(item: NavItem, nav: MemberNav): boolean {
   return !('navKey' in item) || !item.navKey || navAllows(nav, item.navKey);
 }
 
-/** Admins manage everyone, so their menu reads "Ledger", "Counselors", … instead of "My …". */
+/** Admins manage everyone, so their menu reads "Ledger", "Consultants", … instead of "My …". */
 export function navLabel(label: string, isAdmin: boolean): string {
   return isAdmin ? label.replace(/^My /, '') : label;
 }
@@ -148,7 +150,7 @@ export function canAccessView(view: AppView, nav: MemberNav): boolean {
   return !item || itemAllowed(item, nav);
 }
 
-/** Landing page: Dashboard, or Scans for members without a dashboard (counselors). */
+/** Landing page: Dashboard, or Scans for members without a dashboard (consultants). */
 export function defaultViewFor(nav: MemberNav | null | undefined): AppView {
   if (!nav || navAllows(nav, 'dashboard')) return 'dashboard';
   if (canUploadScans(nav)) return 'scans';

@@ -135,8 +135,10 @@ export function AdminMemberProfileModal({
       <div className="modal-panel admin-profile-modal" role="dialog" aria-modal="true" aria-label="Edit admin profile fields">
         <div className="modal-header">
           <div>
-            <h2 className="modal-title">Admin profile fields</h2>
-            <p className="modal-subtitle">{member.name} · membership, mentorship, visibility</p>
+            <h2 className="modal-title">{viewerIsSuperAdmin ? 'Admin profile fields' : 'Associate details'}</h2>
+            <p className="modal-subtitle">
+              {member.name} · {viewerIsSuperAdmin ? 'membership, mentorship, visibility' : 'view only · Super Admin edits'}
+            </p>
           </div>
           <button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -153,6 +155,21 @@ export function AdminMemberProfileModal({
               </p>
             ) : null}
             <div className="admin-form-section admin-form-section--flush">
+              <h3 className="admin-form-section-title">Account</h3>
+              <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: `${spacing[1]} ${spacing[4]}`, margin: 0, fontSize: 14 }}>
+                <dt>Name</dt>
+                <dd style={{ margin: 0 }}>{member.name}</dd>
+                <dt>Email</dt>
+                <dd style={{ margin: 0 }}>{member.email}</dd>
+                <dt>Mobile</dt>
+                <dd style={{ margin: 0 }}>{member.phone || '-'}</dd>
+                <dt>Created</dt>
+                <dd style={{ margin: 0 }}>{member.created_at}</dd>
+              </dl>
+            </div>
+            {/* Associate Master: admins view, only Super Admin edits (the API enforces this too). */}
+            <fieldset disabled={!viewerIsSuperAdmin} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
+            <div className="admin-form-section">
               <h3 className="admin-form-section-title">Role &amp; status</h3>
               <div className="admin-status-row">
                 <label className="form-field admin-status-field">
@@ -220,14 +237,17 @@ export function AdminMemberProfileModal({
               admins={admins}
               hideAssignedAdmin={form.role === 'Admin' || form.role === 'Super Admin'}
             />
+            </fieldset>
           </div>
           <div className="modal-footer">
             <button type="button" className="btn-pill-secondary" onClick={onClose} disabled={saving}>
-              Cancel
+              {viewerIsSuperAdmin ? 'Cancel' : 'Close'}
             </button>
-            <button type="submit" className="btn-pill-primary" disabled={saving}>
-              {saving ? 'Saving…' : 'Save admin fields'}
-            </button>
+            {viewerIsSuperAdmin ? (
+              <button type="submit" className="btn-pill-primary" disabled={saving}>
+                {saving ? 'Saving…' : 'Save admin fields'}
+              </button>
+            ) : null}
           </div>
         </form>
       </div>

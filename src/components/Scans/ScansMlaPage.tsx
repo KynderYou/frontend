@@ -7,7 +7,7 @@ import {
   exportMlaScan,
   getMyMlaScans,
   getTraineeReferralOptions,
-  markMlaQcChecked,
+  verifyMlaScan,
   resolveMlaScanListImages,
   updateMlaScan,
 } from '../../api';
@@ -27,11 +27,8 @@ import { EditScanModal } from './EditScanModal';
 import { ScanDetailsFields } from './ScanDetailsFields';
 import {
   CLIENT_TYPE_INDIVIDUAL,
-  hasClientMobileFromPhone,
   normalizeClientType,
   missingScanDetails,
-  phoneRequiredFor,
-  type HasClientMobile,
 } from './scanDetails';
 import { isTraineeLogin, useCurrentMember } from '../Auth/MemberContext';
 import { isAdminRole } from '../../utils/roles';
@@ -43,7 +40,7 @@ import {
   validateConsentFile,
   type ScanZipImage,
 } from './extractClientFromZip';
-import { QcConsentModal } from './QcConsentModal';
+import { VerifyScanModal } from './VerifyScanModal';
 import { ScanImagesModal } from './ScanImagesModal';
 import { collectBlobUrls, detailsToUpdatePayload, mlaScanToRecord, revokeBlobUrls } from './scanApiMapper';
 import {
@@ -65,6 +62,9 @@ type UploadClientForm = {
   phone: string;
   gender: string;
   mrp: string;
+  clientPrice?: string;
+  /** CW (Customer Waiting, urgent) tick box: admins get an alert as soon as the scan is uploaded. */
+  cw?: boolean;
 };
 
 const emptyClientForm: UploadClientForm = {
@@ -84,11 +84,14 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+// Older rows still carry the pre-rename statuses.
+const isVerified = (status: string) => status === 'Verified' || status === 'QC checked';
+
 function statusStyles(status: ScanRecordStatus | string) {
-  if (status === 'Exported' || status === 'QC checked') {
+  if (status === 'Exported' || isVerified(status)) {
     return { color: theme.success, background: theme['success-bg'] };
   }
-  if (status === 'Consent form verified') {
+  if (status === 'To be verified' || status === 'Consent to be verified') {
     return { color: theme.primary, background: theme['primary-soft'] };
   }
   if (status === 'Processing') return { color: theme.warning, background: theme['warning-bg'] };
@@ -97,26 +100,20 @@ function statusStyles(status: ScanRecordStatus | string) {
 }
 
 function canExport(record: ScanRecord) {
-  return record.detailsSaved && !record.exported && record.status === 'QC checked';
+  return record.detailsSaved && !record.exported && isVerified(record.status);
 }
 
-function canMarkQc(record: ScanRecord) {
-  return (
-    !record.exported &&
-    (record.status === 'Consent form verified' ||
-      record.status === 'Imported' ||
-      record.status === 'Saved' ||
-      record.status === STATUS_REJECTED_BY_HO)
-  );
+function needsVerify(record: ScanRecord) {
+  return !record.exported && !isVerified(record.status);
 }
 
 function exportBlockedReason(record: ScanRecord) {
-  if (record.status === 'QC checked') {
+  if (isVerified(record.status)) {
     if (!record.detailsSaved) return 'Complete scan details before exporting';
     return 'Send to HO process scan';
   }
-  if (!record.detailsSaved) return 'Complete scan details, then mark QC checked before exporting';
-  return 'Mark QC checked before exporting';
+  if (!record.detailsSaved) return 'Complete scan details, then click the Scan Id to verify before exporting';
+  return 'Click the Scan Id to verify before exporting';
 }
 
 type ScansMlaPageProps = {
@@ -139,7 +136,6 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
   const [consentError, setConsentError] = useState<string | null>(null);
   const [consentChecking, setConsentChecking] = useState(false);
   const [clientForm, setClientForm] = useState<UploadClientForm>(emptyClientForm);
-  const [hasClientMobile, setHasClientMobile] = useState<HasClientMobile>('');
   const [extractedImages, setExtractedImages] = useState<ScanZipImage[]>([]);
   const [records, setRecords] = useState<ScanRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -157,7 +153,7 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
   const [qcRecord, setQcRecord] = useState<ScanRecord | null>(null);
   const [traineeNames, setTraineeNames] = useState<string[]>([]);
   const [topUpMessage, setTopUpMessage] = useState<string | null>(null);
-  /** Ledger that pays for uploads (own for Mentor/MLA; mentor's for Counselor). */
+  /** Ledger that pays for uploads (own for Mentor/MLA; mentor's for Consultant). */
   const [uploadGateBalance, setUploadGateBalance] = useState<number | null>(null);
   const [walletChecked, setWalletChecked] = useState(false);
   const [checkingBalance, setCheckingBalance] = useState(false);
@@ -253,7 +249,7 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
       : 'Your ledger balance is negative · top up to upload'
     : undefined;
 
-  const missingDetails = missingScanDetails(clientForm, hasClientMobile);
+  const missingDetails = missingScanDetails(clientForm);
   const clientComplete = missingDetails.length === 0;
   const missingForUpload = [
     !file ? 'Scan package (zip)' : !extractOk ? 'a valid scan package' : null,
@@ -294,7 +290,7 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
       id: 'upload-preview',
       scanId: clientForm.scanId || file?.name.replace(/\.zip$/i, '') || 'Upload preview',
       fileName: file?.name ?? 'package.zip',
-      size: file ? formatBytes(file.size) : '—',
+      size: file ? formatBytes(file.size) : '-',
       uploadedAt: new Date().toISOString(),
       status: 'Draft',
       details: {
@@ -378,14 +374,12 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
     if (!isZip) {
       setFile(null);
       setClientForm(emptyClientForm);
-      setHasClientMobile('');
       setError('Only .zip files are allowed.');
       return;
     }
 
     setFile(next);
     setClientForm(emptyClientForm);
-    setHasClientMobile('');
     setExtracting(true);
     setUploadPhase('reading');
     setUploadProgress(8);
@@ -411,7 +405,6 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
         clientType: normalizeClientType(data.clientType || categoryToClientType(data.category) || CLIENT_TYPE_INDIVIDUAL),
         referredBy: 'SELF',
       });
-      setHasClientMobile(hasClientMobileFromPhone(data.phone));
 
       if (consentInZip) {
         setExtractOk(false);
@@ -442,7 +435,6 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
     } catch {
       if (requestId !== extractRequestId.current) return;
       setClientForm(emptyClientForm);
-      setHasClientMobile('');
       setExtractedImages((prev) => {
         revokeScanZipImages(prev);
         return [];
@@ -472,7 +464,6 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
     setUploadPhase('idle');
     setUploadProgress(0);
     setClientForm(emptyClientForm);
-    setHasClientMobile('');
     setExtractedImages((prev) => {
       revokeScanZipImages(prev);
       return [];
@@ -496,11 +487,13 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
       const created = await createMlaScan(file, consentFile, {
         client_name: clientForm.name.trim(),
         age: clientForm.age.trim(),
-        phone: phoneRequiredFor(hasClientMobile) ? clientForm.phone.trim() : '',
+        phone: clientForm.phone.trim(),
         gender: clientForm.gender,
         client_type: clientForm.clientType.trim() || CLIENT_TYPE_INDIVIDUAL,
         referred_by: clientForm.referredBy,
         mrp: clientForm.mrp.trim() || '₹2,000',
+        client_price: clientForm.clientPrice?.trim() ?? '',
+        cw: Boolean(clientForm.cw),
       });
       setUploadProgress(82);
       const resolved = await resolveMlaScanListImages([created]);
@@ -590,7 +583,7 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
     }
   };
 
-  const applyUpdatedScan = async (updated: Awaited<ReturnType<typeof markMlaQcChecked>>) => {
+  const applyUpdatedScan = async (updated: Awaited<ReturnType<typeof verifyMlaScan>>) => {
     const resolved = await resolveMlaScanListImages([updated]);
     const nextRecord = mlaScanToRecord(resolved[0]);
     replaceRecords(records.map((row) => (row.id === nextRecord.id ? nextRecord : row)));
@@ -598,16 +591,16 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
     return nextRecord;
   };
 
-  const handleMarkQc = async (record: ScanRecord) => {
+  const handleVerify = async (record: ScanRecord) => {
     const scanId = Number(record.id);
     if (Number.isNaN(scanId)) return;
     try {
-      const updated = await markMlaQcChecked(scanId);
+      const updated = await verifyMlaScan(scanId);
       await applyUpdatedScan(updated);
       setQcRecord(null);
-      showSuccess(`QC checked for ${record.scanId}.`);
+      showSuccess(`${record.scanId} verified.`);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not mark QC checked.';
+      const message = err instanceof Error ? err.message : 'Could not verify the scan.';
       showError(message);
     }
   };
@@ -651,9 +644,7 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
             Upload Scan
           </h1>
           <p className="page-subtitle" style={{ margin: '8px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            {isTrainee
-              ? 'Upload the fingerprint zip and consent card separately, then enter client details. Your mentor does the QC check and exports it to head office.'
-              : 'Upload the fingerprint zip and consent card separately, enter client details, and export when ready for head office processing.'}
+            Upload the fingerprint zip and consent card separately, enter client details, and export when ready for head office processing.
           </p>
         </div>
 
@@ -707,8 +698,8 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
           <section className="scans-upload-panel scans-upload-files">
             <div className="scans-step-head">
               <div>
-                <h3 className="scans-step-title">Scan package</h3>
-                <p className="scans-step-hint">Fingerprint zip only — do not include the consent card</p>
+                <h3 className="scans-step-title">Scan package<span className="form-required" aria-hidden="true">*</span></h3>
+                <p className="scans-step-hint">Fingerprint zip only. Do not include the consent card</p>
               </div>
             </div>
             <button
@@ -780,7 +771,7 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
 
             <div className="scans-step-head" style={{ marginTop: 4 }}>
               <div>
-                <h3 className="scans-step-title">Consent card</h3>
+                <h3 className="scans-step-title">Consent card<span className="form-required" aria-hidden="true">*</span></h3>
                 <p className="scans-step-hint">Full-page scan of the Midna Family Consent Form</p>
               </div>
             </div>
@@ -894,7 +885,7 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
                 <p className="scans-step-hint">
                   {extracting
                     ? 'Reading zip…'
-                    : 'Enter name, age, gender and report package. Add mobile only if you have it.'}
+                    : 'Enter name, age, gender and report package.'}
                 </p>
               </div>
             </div>
@@ -906,14 +897,24 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
               onChange={(details) => setClientForm((prev) => ({ ...prev, ...details }))}
               traineeNames={traineeNames}
               disabled={walletBlocked || !file || extracting}
-              hasClientMobile={hasClientMobile}
-              onHasClientMobileChange={setHasClientMobile}
               hideReferredBy={isTrainee}
             />
+            <label className="qc-consent-agree" style={{ marginTop: spacing[3] }}>
+              <input
+                type="checkbox"
+                checked={Boolean(clientForm.cw)}
+                onChange={(e) => setClientForm((prev) => ({ ...prev, cw: e.target.checked }))}
+                disabled={walletBlocked || !file || extracting}
+              />
+              <span>CW · notify the admins as soon as this scan is uploaded</span>
+            </label>
           </section>
         </div>
 
         <div className="scans-upload-footer scans-upload-footer-end">
+          <p className="scans-step-hint" style={{ margin: 0 }}>
+            Fields marked <span className="form-required">*</span> are mandatory.
+          </p>
           {/* Hint sits on a wrapper: browsers don't reliably show a disabled button's own title. */}
           <span title={submitHint} style={{ display: 'inline-flex' }}>
           <button
@@ -943,9 +944,7 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
           <div>
             <h2 className="scans-card-title">Uploaded scans</h2>
             <p className="scans-card-sub">
-              {isTrainee
-                ? 'Your mentor QC-checks and exports these · Edit or delete until QC is done'
-                : 'Export sends to scans DB and notifies HO · Edit to update billing details'}
+              Export sends to scans DB and notifies HO · Edit to update billing details
             </p>
           </div>
           <span className="scans-card-meta">{records.length}</span>
@@ -970,8 +969,7 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
                 <th>Gender</th>
                 {isMentor ? <th>Uploaded by</th> : null}
                 <th className="col-center">Status</th>
-                {isTrainee ? null : <th className="col-center">QC</th>}
-                {isTrainee ? null : <th className="col-center">Export</th>}
+                <th className="col-center">Export</th>
                 <th className="col-center">Edit</th>
                 <th className="col-center">Delete</th>
               </tr>
@@ -980,8 +978,6 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
               {listPagination.pageItems.map((row, index) => {
                 const chip = statusStyles(row.status);
                 const exportReady = canExport(row);
-                const lockedForTrainee = isTrainee && row.status === 'QC checked';
-                const lockedTitle = 'Your mentor has already QC-checked this scan';
                 return (
                   <tr key={row.id}>
                     <td data-label="Sno">{rowOffset + index + 1}</td>
@@ -989,18 +985,18 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
                       <button
                         type="button"
                         className="scans-table-link"
-                        title="View scan images"
-                        onClick={() => setViewingImages(row)}
+                        title={needsVerify(row) ? 'Verify fingerprints and consent form' : 'View scan images'}
+                        onClick={() => (needsVerify(row) ? setQcRecord(row) : setViewingImages(row))}
                       >
                         {row.scanId}
                       </button>
                     </td>
-                    <td data-label="Name">{row.details.name || '—'}</td>
-                    <td data-label="Gender">{row.details.gender || '—'}</td>
+                    <td data-label="Name">{row.details.name || '-'}</td>
+                    <td data-label="Gender">{row.details.gender || '-'}</td>
                     {isMentor ? (
                       <td data-label="Uploaded by">
                         {row.uploadedBy ? (
-                          <span title="Uploaded by your counselor">{row.uploadedBy} · Counselor</span>
+                          <span title="Uploaded by your consultant">{row.uploadedBy} · Consultant</span>
                         ) : (
                           <span className="scans-table-meta">You</span>
                         )}
@@ -1010,23 +1006,6 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
                       <span className="scans-status-chip" style={chip}>
                         {row.status}
                       </span>
-                    </td>
-                    {isTrainee ? null : (
-                    <>
-                    <td data-label="QC">
-                      {canMarkQc(row) ? (
-                        <button
-                          type="button"
-                          className="scans-action-btn scans-action-qc"
-                          onClick={() => setQcRecord(row)}
-                        >
-                          Mark QC
-                        </button>
-                      ) : row.status === 'QC checked' ? (
-                        <span className="scans-qc-done">✓ QC done</span>
-                      ) : (
-                        <span className="scans-table-meta">—</span>
-                      )}
                     </td>
                     <td data-label="Export">
                       <button
@@ -1043,14 +1022,10 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
                         Export
                       </button>
                     </td>
-                    </>
-                    )}
                     <td data-label="Edit">
                       <button
                         type="button"
-                        className={`scans-action-btn${lockedForTrainee ? ' is-disabled' : ''}`}
-                        disabled={lockedForTrainee}
-                        title={lockedForTrainee ? lockedTitle : undefined}
+                        className="scans-action-btn"
                         onClick={() => setEditingRecord(row)}
                       >
                         Edit
@@ -1058,8 +1033,7 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
                     </td>
                     <td data-label="Delete">
                       <TrashButton
-                        label={lockedForTrainee ? lockedTitle : 'Delete scan'}
-                        disabled={lockedForTrainee}
+                        label="Delete scan"
                         onClick={() => handleDelete(row.id)}
                       />
                     </td>
@@ -1101,11 +1075,11 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
         record={viewingImages}
         onClose={() => setViewingImages(null)}
       />
-      <QcConsentModal
+      <VerifyScanModal
         key={qcRecord?.id ?? 'closed'}
         record={qcRecord}
         onClose={() => setQcRecord(null)}
-        onConfirm={handleMarkQc}
+        onConfirm={handleVerify}
       />
       <TopUpRequiredModal
         message={topUpMessage}
