@@ -41,6 +41,7 @@ export type {
   MlaScan,
   MlaScanUpdatePayload,
   ProfileUpdatePayload,
+  ScanFamily,
   RequestOptions,
   TopPerformer,
 } from './types';

@@ -208,6 +208,18 @@ export type MlaScan = {
   uploaded_by?: string | null;
 };
 
+/** A family the uploader has started; details come from its latest scan. */
+export type ScanFamily = {
+  family_id: number;
+  name: string;
+  scan_code: string;
+  members: number;
+  phone: string;
+  referred_by: string;
+  mrp: string;
+  has_consent: boolean;
+};
+
 export type MlaScanUpdatePayload = {
   client_type?: string;
   referred_by?: string;

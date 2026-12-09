@@ -3,7 +3,7 @@ import { apiClient, apiDownload, apiUpload } from '../client';
 import { isDemoToken } from '../demoAuth';
 import { getToken } from '../token';
 import { isApiError } from '../errors';
-import type { HoScan, HoScanActionPayload, HoScanDetail, MlaScan, MlaScanUpdatePayload, RecycleBinScan } from '../types';
+import type { HoScan, HoScanActionPayload, HoScanDetail, MlaScan, MlaScanUpdatePayload, RecycleBinScan, ScanFamily } from '../types';
 
 /** GET /api/scans/me */
 export async function getMyMlaScans(signal?: AbortSignal): Promise<MlaScan[]> {
@@ -13,10 +13,18 @@ export async function getMyMlaScans(signal?: AbortSignal): Promise<MlaScan[]> {
   return apiClient<MlaScan[]>('/api/scans/me', { signal });
 }
 
-/** POST /api/scans — multipart zip + consent card + client fields */
+/** GET /api/scans/families — families this uploader has started, newest first */
+export async function getMyFamilies(signal?: AbortSignal): Promise<ScanFamily[]> {
+  if (isDemoToken(getToken())) {
+    return [];
+  }
+  return apiClient<ScanFamily[]>('/api/scans/families', { signal });
+}
+
+/** POST /api/scans — multipart zip + consent card + client fields. A family member may skip the consent card. */
 export async function createMlaScan(
   file: File,
-  consentFile: File,
+  consentFile: File | null,
   fields: {
     client_name: string;
     age: string;
@@ -28,6 +36,7 @@ export async function createMlaScan(
     client_price?: string;
     cw?: boolean;
     scan_code?: string;
+    family_id?: number;
   },
 ): Promise<MlaScan> {
   if (isDemoToken(getToken())) {
@@ -35,7 +44,8 @@ export async function createMlaScan(
   }
   const formData = new FormData();
   formData.append('file', file);
-  formData.append('consent_file', consentFile);
+  if (consentFile) formData.append('consent_file', consentFile);
+  if (fields.family_id != null) formData.append('family_id', String(fields.family_id));
   formData.append('client_name', fields.client_name);
   formData.append('age', fields.age);
   formData.append('phone', fields.phone);

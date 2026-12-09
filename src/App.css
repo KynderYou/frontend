@@ -3530,6 +3530,70 @@ div.mentor-picker-row {
   justify-content: center;
 }
 
+.scans-upload-files {
+  position: relative;
+}
+
+/* Small panel over the files column; the client details form stays usable beside it. */
+.scans-consent-viewer {
+  position: absolute;
+  inset: 10px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid var(--color-divider, #e9ecef);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+}
+
+.scans-consent-viewer-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.scans-consent-viewer-head .scans-dropzone-meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scans-consent-viewer-close {
+  border: none;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  color: #868e96;
+}
+
+.scans-consent-viewer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-radius: 10px;
+  background: #f8f9fa;
+  cursor: zoom-in;
+}
+
+.scans-consent-viewer-body img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.scans-consent-viewer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .scans-upload-progress {
   display: flex;
   flex-direction: column;

@@ -49,7 +49,7 @@ export function missingScanDetails(details: ScanDetails): string[] {
   if (!details.name.trim()) missing.push('Name');
   if (!isValidAge(details.age)) missing.push('Age');
   if (!details.gender.trim()) missing.push('Gender');
-  if (!details.mrp.trim()) missing.push('Report package');
+  if (!details.mrp.trim()) missing.push('Report Type');
   return missing;
 }
 

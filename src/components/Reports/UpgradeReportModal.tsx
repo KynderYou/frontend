@@ -70,7 +70,7 @@ export function UpgradeReportModal({ open, record, onClose, onConfirm, onExempt,
         <div className="modal-header">
           <div>
             <h2 id="upgrade-report-title" className="modal-title">
-              {cas ? 'X report · upgrade or exempt' : 'Upgrade report package'}
+              {cas ? 'X report · upgrade or exempt' : 'Upgrade report type'}
             </h2>
             <p className="modal-subtitle">
               Scan {record.scanId} · {record.details.name || 'Client'} · currently {current.id} (

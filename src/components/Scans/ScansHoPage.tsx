@@ -484,7 +484,7 @@ export function ScansHoPage({
     if (row.section === 'download') {
       await runAction(row, 'download');
     } else {
-      showSuccess(`${row.scanId}.xlsx downloaded.`);
+      showSuccess(`Excel sheet for ${row.scanId} downloaded.`);
     }
   };
 
@@ -533,7 +533,7 @@ export function ScansHoPage({
           <p className="page-subtitle" style={{ margin: '8px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
             {canProcess
               ? 'Upload scans, then work them through the head office queues.'
-              : 'Upload a scan zip, enter client details, and track your uploads.'}
+              : 'Upload a scan package, enter client details, and track your uploads.'}
           </p>
         </div>
 

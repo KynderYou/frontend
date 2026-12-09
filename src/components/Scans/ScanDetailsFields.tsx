@@ -16,7 +16,7 @@ import {
   normalizeClientType,
 } from './scanDetails';
 
-function Chevron() {
+export function Chevron() {
   return (
     <svg className="form-select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <path d="m6 9 6 6 6-6" />
@@ -158,7 +158,7 @@ export function ScanDetailsFields({
       )}
 
       <label className="form-field">
-        <span className="form-label">Report package<span className="form-required" aria-hidden="true">*</span></span>
+        <span className="form-label">Report Type<span className="form-required" aria-hidden="true">*</span></span>
         <div className="form-select-wrap">
           <select className="form-input form-select" value={value.mrp} onChange={update('mrp')} disabled={disabled}>
             <option value="" disabled>

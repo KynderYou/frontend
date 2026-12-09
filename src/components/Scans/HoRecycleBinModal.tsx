@@ -186,7 +186,7 @@ export function HoRecycleBinModal({ open, onClose, onCountChange }: HoRecycleBin
             </div>
             <div className="modal-body">
               <p className="reports-delete-warning">
-                The uploaded ZIP and all {confirmTarget.images} fingerprint images will be removed permanently. The report
+                The uploaded scan package and all {confirmTarget.images} fingerprint images will be removed permanently. The report
                 PDF, client details and billing stay in My Reports. This cannot be undone.
               </p>
             </div>
@@ -322,7 +322,7 @@ export function HoRecycleBinModal({ open, onClose, onCountChange }: HoRecycleBin
         onClose={() => setConfirmEmpty(false)}
         onConfirm={() => void emptyBin()}
       >
-        The uploaded ZIPs and fingerprint images for every scan in the bin will be removed permanently. Report PDFs,
+        The uploaded scan packages and fingerprint images for every scan in the bin will be removed permanently. Report PDFs,
         client details and billing stay in My Reports. This cannot be undone.
       </ConfirmModal>
 
