@@ -3073,6 +3073,14 @@ div.mentor-picker-row {
   box-shadow: 0 0 0 4px var(--color-primary-soft, #eef0ff);
 }
 
+/* Locked fields (e.g. the login email) read as locked, not as an empty-looking editable box. */
+.form-input:disabled,
+.form-select:disabled,
+.form-textarea:disabled {
+  color: var(--color-text-muted, #868e96);
+  cursor: not-allowed;
+}
+
 .form-textarea {
   height: auto;
   min-height: 92px;

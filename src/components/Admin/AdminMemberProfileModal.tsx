@@ -228,6 +228,7 @@ export function AdminMemberProfileModal({
               <h3 className="admin-form-section-title">Account</h3>
               <p className="admin-form-section-sub">
                 Signs in as {member.email} · created {member.created_at}
+                {member.last_modified_by ? ` · last modified by ${member.last_modified_by}, ${member.last_modified_at}` : ''}
               </p>
               <div className="admin-create-grid">
                 {personalFields.slice(0, 4).map(renderPersonal)}

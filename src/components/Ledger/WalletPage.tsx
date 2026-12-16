@@ -119,8 +119,8 @@ function ManageWalletCard({
     <div className="dash-card" style={{ padding: spacing[5], marginBottom: spacing[6] }}>
       <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600, color: theme['text-primary'] }}>Credit or debit a wallet</h2>
       <p style={{ margin: '6px 0 16px', fontSize: 14, color: theme['text-secondary'] }}>
-        {personName ? `Posting to ${personName}'s wallet.` : 'Pick a person above to credit or debit their wallet.'} A debit
-        larger than the wallet balance takes the rest from their My Ledger.
+        {personName ? `Posting to ${personName}'s wallet.` : 'Pick a person above to credit or debit their wallet.'} A credit
+        is paid from your own ledger. A debit larger than the wallet balance takes the rest from their My Ledger.
       </p>
       <div className="wallet-form-grid">
         <div className="form-field">

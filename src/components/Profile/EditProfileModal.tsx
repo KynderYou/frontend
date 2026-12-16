@@ -42,7 +42,7 @@ const stateOptions = [
 
 type FieldKey = keyof Omit<FormState, 'nurturingServices' | 'gpayDetails'>;
 
-const textFields: { key: FieldKey; label: string; type?: string }[] = [
+const textFields: { key: FieldKey; label: string; type?: string; readOnly?: boolean }[] = [
   { key: 'name', label: 'Name' },
   { key: 'mobileAccounts', label: 'Mobile (for accounts)', type: 'tel' },
   { key: 'mobileCounselling', label: 'Mobile (for counselling)', type: 'tel' },
@@ -50,7 +50,8 @@ const textFields: { key: FieldKey; label: string; type?: string }[] = [
   { key: 'pincode', label: 'Pincode' },
   { key: 'address', label: 'Address' },
   { key: 'uid', label: 'UID' },
-  { key: 'mailId', label: 'Mail ID', type: 'email' },
+  // The login email is fixed (password resets go there); shown for reference only.
+  { key: 'mailId', label: 'Login email', type: 'email', readOnly: true },
 ];
 
 function profileToForm(profile: MemberProfile): FormState {
@@ -206,6 +207,9 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
                     className="form-input"
                     value={form[field.key]}
                     onChange={update(field.key)}
+                    readOnly={field.readOnly}
+                    disabled={field.readOnly}
+                    title={field.readOnly ? "The login email can't be changed" : undefined}
                   />
                 </label>
               ))}

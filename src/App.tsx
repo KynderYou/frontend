@@ -24,6 +24,7 @@ import { ReportsPage } from './components/Reports/ReportsPage';
 import { AuthPage } from './components/Auth/AuthPage';
 import { MemberProvider } from './components/Auth/MemberContext';
 import { VerifyEmailPage } from './components/Auth/VerifyEmailPage';
+import { ForcePasswordChange } from './components/Auth/ForcePasswordChange';
 import { AdminMembersPage } from './components/Admin/AdminMembersPage';
 import { AdminTopUpsPage } from './components/Admin/AdminTopUpsPage';
 import { ReviewRewardsPage } from './components/Admin/ReviewRewardsPage';
@@ -292,6 +293,19 @@ function App() {
 
   if (authChecking) {
     return null;
+  }
+
+  // Default password (approved registration): nothing else until they choose their own. The API enforces this too.
+  if (isAuthenticated && member?.must_change_password) {
+    return (
+      <ForcePasswordChange
+        name={member.name}
+        onLogout={handleLogout}
+        onDone={() => {
+          void getMe().then((current) => setMember(current));
+        }}
+      />
+    );
   }
 
   return (

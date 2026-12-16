@@ -56,6 +56,8 @@ export type Member = {
   can_hide_price?: boolean;
   /** Highest report price this member may download; null = no cap (admins), 0 = Copper. */
   report_download_max?: number | null;
+  /** Signed in with the default password: only the change-password screen is shown. */
+  must_change_password?: boolean;
 };
 
 /** Full profile from /profile/me */
@@ -695,6 +697,9 @@ export type AdminMemberApi = {
   uid?: string;
   /** The report they uploaded when registering. */
   registration_report_id?: number | null;
+  /** Who changed this member last, and when (IST). */
+  last_modified_by?: string;
+  last_modified_at?: string;
 } & AdminPersonalFields;
 
 /** Registration details; editable in Associate Master. */

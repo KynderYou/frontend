@@ -37,7 +37,7 @@ export function AdminMembersTable({
     <div className="dash-card scans-table-card" style={{ width: '100%' }}>
       <div className="scans-card-head">
         <div>
-          <h2 className="scans-card-title">All Accounts</h2>
+          <h2 className="scans-card-title">{viewerIsSuperAdmin ? 'All Accounts' : 'Your network'}</h2>
         </div>
         <span className="scans-card-meta">{totalCount}</span>
       </div>
@@ -93,7 +93,14 @@ export function AdminMembersTable({
                       {member.address || '-'}
                     </span>
                   </td>
-                  <td data-label="Created">{member.created_at}</td>
+                  <td data-label="Created">
+                    {member.created_at}
+                    {member.last_modified_by ? (
+                      <span className="scans-table-meta" title={member.last_modified_at || undefined}>
+                        Modified by {member.last_modified_by}
+                      </span>
+                    ) : null}
+                  </td>
                   <td data-label="Status">
                     <span className="scans-status-chip" style={statusStyles(member.status)}>
                       {member.status}
