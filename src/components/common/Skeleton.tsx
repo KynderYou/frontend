@@ -45,10 +45,6 @@ export function SkeletonLine({ width = '100%' }: { width?: string | number }) {
   return <Skeleton width={width} height={12} />;
 }
 
-export function SkeletonSubtitle() {
-  return <Skeleton width="min(420px, 72%)" height={14} style={{ marginTop: 8 }} />;
-}
-
 export function SkeletonKpiGrid({ count = 2, columns = 4 }: { count?: number; columns?: 2 | 4 }) {
   const isLedger = columns === 2;
   return (
@@ -228,40 +224,6 @@ export function SkeletonMentorSplitPage() {
       </SkeletonCard>
       <SkeletonTableCard rows={8} columns={5} />
     </div>
-  );
-}
-
-export function SkeletonDashboardBody() {
-  return (
-    <>
-      <SkeletonKpiGrid count={4} columns={4} />
-      <div className="home-lower skeleton-dashboard-lower">
-        <SkeletonCard>
-          <Skeleton width={140} height={18} style={{ marginBottom: 16 }} />
-          {Array.from({ length: 3 }, (_, index) => (
-            <div key={index} className="skeleton-notice-row">
-              <Skeleton circle width={36} height={36} />
-              <div style={{ flex: 1 }}>
-                <Skeleton width={`${80 - index * 10}%`} height={14} style={{ marginBottom: 8 }} />
-                <Skeleton width="100%" height={11} style={{ marginBottom: 6 }} />
-                <Skeleton width="65%" height={11} />
-              </div>
-            </div>
-          ))}
-        </SkeletonCard>
-        <SkeletonCard>
-          <Skeleton width={160} height={18} style={{ marginBottom: 16 }} />
-          {Array.from({ length: 5 }, (_, index) => (
-            <div key={index} className="skeleton-performer-row">
-              <Skeleton width={24} height={14} />
-              <Skeleton circle width={32} height={32} />
-              <Skeleton width={`${70 - index * 6}%`} height={14} style={{ flex: 1 }} />
-              <Skeleton width={48} height={14} />
-            </div>
-          ))}
-        </SkeletonCard>
-      </div>
-    </>
   );
 }
 

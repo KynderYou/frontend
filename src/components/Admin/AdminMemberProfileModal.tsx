@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { updateAdminMemberMembership, updateAdminMemberStatus, updateAdminMemberVisibility, resendAdminMemberVerification } from '../../api';
+import { registrationReportPath, updateAdminMemberMembership, updateAdminMemberStatus, updateAdminMemberVisibility, resendAdminMemberVerification, uploadMemberReport } from '../../api';
+import { ProtectedFileButton } from '../common/ProtectedFileButton';
 import type { AdminMemberApi } from '../../api/types';
 import { colors, spacing } from '../../styles/theme';
 import { useToast } from '../common/ToastProvider';
 import { useCurrentMember } from '../Auth/MemberContext';
-import { isSuperAdminRole } from '../../utils/roles';
+import { isAdminRole, isSuperAdminRole } from '../../utils/roles';
 import { AdminMembershipBillingFields } from './AdminMembershipBillingFields';
 import { AdminVisibilityAdminFields } from './AdminVisibilityAdminFields';
 import {
@@ -22,6 +23,25 @@ import {
 } from './adminProfileForm';
 
 const theme = colors.light;
+
+/** Registration details admins can edit (key = API field); `wide` spans two grid columns. */
+const personalFields = [
+  { key: 'name', label: 'Name', type: 'text', wide: true },
+  { key: 'phone', label: 'Mobile', type: 'tel', wide: false },
+  { key: 'personal_email', label: 'Personal email', type: 'email', wide: true },
+  { key: 'dob', label: 'Date of birth', type: 'date', wide: false },
+  { key: 'qualification', label: 'Qualification', type: 'text', wide: true },
+  { key: 'address_line', label: 'Address', type: 'text', wide: true },
+  { key: 'city', label: 'City', type: 'text', wide: false },
+  { key: 'state', label: 'State', type: 'text', wide: false },
+  { key: 'pincode', label: 'Pincode', type: 'text', wide: false },
+] as const;
+type PersonalKey = (typeof personalFields)[number]['key'];
+type PersonalForm = Record<PersonalKey, string>;
+
+function memberToPersonal(member: AdminMemberApi): PersonalForm {
+  return Object.fromEntries(personalFields.map(({ key }) => [key, member[key] ?? ''])) as PersonalForm;
+}
 
 type AdminMemberProfileModalProps = {
   open: boolean;
@@ -43,10 +63,16 @@ export function AdminMemberProfileModal({
   onSaved,
 }: AdminMemberProfileModalProps) {
   const { showSuccess, showError } = useToast();
-  const viewerIsSuperAdmin = isSuperAdminRole(useCurrentMember()?.role);
+  const viewerRole = useCurrentMember()?.role;
+  const viewerIsSuperAdmin = isSuperAdminRole(viewerRole);
+  // Admins edit associates; only the Super Admin edits a Super Admin account.
+  const canEdit = isAdminRole(viewerRole) && (viewerIsSuperAdmin || !isSuperAdminRole(member?.role));
   const [form, setForm] = useState<AdminEditFormState>(() =>
     member ? memberToEditForm(member) : memberToEditForm({} as AdminMemberApi),
   );
+  const [personal, setPersonal] = useState<PersonalForm>(() => memberToPersonal(member ?? ({} as AdminMemberApi)));
+  const [reportId, setReportId] = useState<number | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [resending, setResending] = useState(false);
@@ -54,6 +80,8 @@ export function AdminMemberProfileModal({
   useEffect(() => {
     if (open && member) {
       setForm(memberToEditForm(member));
+      setPersonal(memberToPersonal(member));
+      setReportId(member.registration_report_id ?? null);
       setError('');
     }
   }, [open, member]);
@@ -72,6 +100,29 @@ export function AdminMemberProfileModal({
   }, [open, onClose]);
 
   if (!open || !member) return null;
+
+  // A report uploaded here is saved at once; tell the list even if they then cancel.
+  const close = () => {
+    if (reportId !== (member.registration_report_id ?? null)) onSaved({ ...member, registration_report_id: reportId });
+    onClose();
+  };
+
+  const handleReportUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    setError('');
+    try {
+      const result = await uploadMemberReport(member.id, file);
+      setReportId(result.registration_report_id);
+      showSuccess('Report uploaded.');
+    } catch {
+      const message = 'Unable to upload the report (PDF or photo, max 10 MB).';
+      setError(message);
+      showError(message);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const becomingMla = form.role === 'MLA' && memberDisplayRole(member) !== 'MLA';
 
@@ -109,11 +160,16 @@ export function AdminMemberProfileModal({
     setError('');
     try {
       await updateAdminMemberMembership(member.id, editMembershipFormToPayload(form));
-      const visibilityResult = await updateAdminMemberVisibility(member.id, visibilityFormToPayload(form));
-      let saved = visibilityResult.member;
+      const visibilityResult = await updateAdminMemberVisibility(member.id, {
+        ...visibilityFormToPayload(form),
+        ...personal,
+        dob: personal.dob || null,
+      });
+      // Single-member responses don't carry the registration report; keep the one we had.
+      let saved = { ...visibilityResult.member, registration_report_id: reportId };
       if (form.status !== member.status) {
         const statusResult = await updateAdminMemberStatus(member.id, form.status);
-        saved = statusResult.member;
+        saved = { ...statusResult.member, registration_report_id: reportId };
       }
       onSaved(saved);
       onClose();
@@ -124,23 +180,36 @@ export function AdminMemberProfileModal({
     }
   };
 
+  const renderPersonal = ({ key, label, type, wide }: (typeof personalFields)[number]) => (
+    <label key={key} className={`form-field${wide ? ' admin-form-span-2' : ''}`}>
+      <span className="form-label">{label}</span>
+      <input
+        className="form-input"
+        type={type}
+        value={personal[key]}
+        required={key === 'name' || key === 'phone'}
+        onChange={(e) => setPersonal((current) => ({ ...current, [key]: e.target.value }))}
+      />
+    </label>
+  );
+
   return (
     <div
       className="modal-overlay"
       role="presentation"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) close();
       }}
     >
       <div className="modal-panel admin-profile-modal" role="dialog" aria-modal="true" aria-label="Edit admin profile fields">
         <div className="modal-header">
           <div>
-            <h2 className="modal-title">{viewerIsSuperAdmin ? 'Admin profile fields' : 'Associate details'}</h2>
+            <h2 className="modal-title">{canEdit ? 'Edit associate' : 'Associate details'}</h2>
             <p className="modal-subtitle">
-              {member.name} · {viewerIsSuperAdmin ? 'membership, mentorship, visibility' : 'view only · Super Admin edits'}
+              {member.name}
             </p>
           </div>
-          <button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>
+          <button type="button" className="btn-icon" aria-label="Close" onClick={close}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
@@ -154,25 +223,64 @@ export function AdminMemberProfileModal({
                 {error}
               </p>
             ) : null}
+            <fieldset disabled={!canEdit} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
             <div className="admin-form-section admin-form-section--flush">
               <h3 className="admin-form-section-title">Account</h3>
-              <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: `${spacing[1]} ${spacing[4]}`, margin: 0, fontSize: 14 }}>
-                <dt>Name</dt>
-                <dd style={{ margin: 0 }}>{member.name}</dd>
-                <dt>Email</dt>
-                <dd style={{ margin: 0 }}>{member.email}</dd>
-                <dt>Mobile</dt>
-                <dd style={{ margin: 0 }}>{member.phone || '-'}</dd>
-                <dt>Created</dt>
-                <dd style={{ margin: 0 }}>{member.created_at}</dd>
-              </dl>
+              <p className="admin-form-section-sub">
+                Signs in as {member.email} · created {member.created_at}
+              </p>
+              <div className="admin-create-grid">
+                {personalFields.slice(0, 4).map(renderPersonal)}
+                <label className="form-field">
+                  <span className="form-label">Date of joining</span>
+                  <input className="form-input" type="date" value={form.doj} onChange={(e) => setForm((c) => ({ ...c, doj: e.target.value }))} />
+                </label>
+                <label className="form-field">
+                  <span className="form-label">Subscription expiry</span>
+                  <input
+                    className="form-input"
+                    type="date"
+                    value={form.expiryDate}
+                    onChange={(e) => setForm((c) => ({ ...c, expiryDate: e.target.value }))}
+                  />
+                </label>
+                {personalFields.slice(4).map(renderPersonal)}
+                <div className="form-field admin-form-span-2">
+                  <span className="form-label">Report{form.uid ? ` · UID ${form.uid}` : ''}</span>
+                  <div className="admin-report-actions">
+                    {reportId ? (
+                      <ProtectedFileButton
+                        path={registrationReportPath(reportId)}
+                        label={form.uid ? `View ${form.uid}` : 'View report'}
+                        className="btn-pill-secondary"
+                      />
+                    ) : (
+                      <span className="admin-report-empty">No report yet</span>
+                    )}
+                    <label className={`btn-pill-secondary admin-report-upload${uploading ? ' is-busy' : ''}`}>
+                      <input
+                        type="file"
+                        accept="application/pdf,image/jpeg,image/png,image/webp"
+                        disabled={uploading}
+                        onChange={(e) => {
+                          void handleReportUpload(e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                      />
+                      {uploading ? 'Uploading…' : reportId ? 'Replace PDF' : 'Upload PDF'}
+                    </label>
+                  </div>
+                </div>
+              </div>
             </div>
+            </fieldset>
             {/* Associate Master: admins view, only Super Admin edits (the API enforces this too). */}
-            <fieldset disabled={!viewerIsSuperAdmin} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
+            <fieldset disabled={!canEdit} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
             <div className="admin-form-section">
               <h3 className="admin-form-section-title">Role &amp; status</h3>
-              <div className="admin-status-row">
-                <label className="form-field admin-status-field">
+              <p className="admin-form-section-sub">Suspended and disabled members cannot sign in</p>
+              <div className="admin-create-grid">
+                <label className="form-field">
                   <span className="form-label">Role</span>
                   <div className="form-select-wrap">
                     <select
@@ -190,7 +298,7 @@ export function AdminMemberProfileModal({
                     </select>
                   </div>
                 </label>
-                <label className="form-field admin-status-field">
+                <label className="form-field">
                   <span className="form-label">Sign-in status</span>
                   <div className="form-select-wrap">
                     <select
@@ -213,7 +321,7 @@ export function AdminMemberProfileModal({
                 {member.status === 'Invited' ? (
                   <button
                     type="button"
-                    className="btn-pill-secondary admin-status-resend"
+                    className="btn-pill-secondary admin-status-resend admin-form-span-2"
                     onClick={handleResendVerification}
                     disabled={resending || saving}
                   >
@@ -229,7 +337,9 @@ export function AdminMemberProfileModal({
               rightsTiers={rightsTiers}
               mentorRequired={roleNeedsMentor(form.role)}
               mlaMode={form.role === 'MLA'}
+              mentorMode={form.role === 'Mentor'}
               mlaTypeRequired={becomingMla}
+              hideDates
             />
             <AdminVisibilityAdminFields
               form={form}
@@ -240,10 +350,10 @@ export function AdminMemberProfileModal({
             </fieldset>
           </div>
           <div className="modal-footer">
-            <button type="button" className="btn-pill-secondary" onClick={onClose} disabled={saving}>
-              {viewerIsSuperAdmin ? 'Cancel' : 'Close'}
+            <button type="button" className="btn-pill-secondary" onClick={close} disabled={saving || uploading}>
+              {canEdit ? 'Cancel' : 'Close'}
             </button>
-            {viewerIsSuperAdmin ? (
+            {canEdit ? (
               <button type="submit" className="btn-pill-primary" disabled={saving}>
                 {saving ? 'Saving…' : 'Save admin fields'}
               </button>

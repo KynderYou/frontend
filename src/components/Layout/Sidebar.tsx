@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { colors, layoutTokens, sidebarTokens, spacing } from '../../styles/theme';
 import { getVisibleNavItems, isAdminNav, navLabel, type AppView } from './navItems';
 import type { MemberNav } from '../../api/types';
-import logo from '../../assets/midna-logo.png';
+import { BrandLogos } from '../common/BrandLogos';
 
 const theme = colors.light;
 
@@ -49,30 +49,7 @@ export function Sidebar({ collapsed, onToggle, activeView, onNavigate, onLogout,
           flexShrink: 0,
         }}
       >
-        <div
-          style={{
-            height: 42,
-            width: collapsed ? 42 : 120,
-            overflow: 'hidden',
-            display: 'flex',
-            alignItems: 'center',
-            flexShrink: 0,
-          }}
-        >
-          <img
-            src={logo}
-            alt="Midna"
-            style={{
-              height: 42,
-              width: 'auto',
-              maxWidth: collapsed ? 42 : 120,
-              objectFit: 'contain',
-              objectPosition: 'left center',
-              flexShrink: 0,
-              userSelect: 'none',
-            }}
-          />
-        </div>
+        <BrandLogos height={collapsed ? 24 : 34} compact={collapsed} />
         {!collapsed && (
           <button
             type="button"

@@ -1,0 +1,27 @@
+import { fetchAuthenticatedAsset } from '../../api/assetUrl';
+
+type ProtectedFileButtonProps = {
+  path: string;
+  label?: string;
+  className?: string;
+};
+
+/** Opens a file that needs the sign-in token in a new tab (the tab opens first so popup blockers allow it). */
+export function ProtectedFileButton({ path, label = 'View report', className = 'scans-action-btn' }: ProtectedFileButtonProps) {
+  const open = async () => {
+    const tab = window.open('', '_blank');
+    try {
+      const url = await fetchAuthenticatedAsset(path);
+      if (tab) tab.location.href = url;
+      else window.open(url, '_blank');
+    } catch {
+      tab?.close();
+      window.alert('Could not open the file.');
+    }
+  };
+  return (
+    <button type="button" className={className} onClick={() => void open()}>
+      {label}
+    </button>
+  );
+}

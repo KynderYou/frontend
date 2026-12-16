@@ -20,6 +20,8 @@ type ScanImagesModalProps = {
   title?: string;
   /** Replaces the default footer; a function also gets the fingers / consent not opened yet (verify flow). */
   footer?: ReactNode | ((unviewed: string[]) => ReactNode);
+  /** Verify: fingerprints only, the consent card is not shown. */
+  hideConsent?: boolean;
 };
 
 function PlaceholderFingerprint({ slot }: { slot: number }) {
@@ -84,7 +86,15 @@ function ViewPanel({
 }
 
 /** View-only fingerprint browser — same layout language as Process Scan (3 big L/C/R views). */
-export function ScanImagesModal({ open, record, onClose, startOnConsent = false, title = 'Scan images', footer }: ScanImagesModalProps) {
+export function ScanImagesModal({
+  open,
+  record,
+  onClose,
+  startOnConsent = false,
+  title = 'Scan images',
+  footer,
+  hideConsent = false,
+}: ScanImagesModalProps) {
   const [finger, setFinger] = useState('L1');
   const [showConsent, setShowConsent] = useState(false);
   const [viewed, setViewed] = useState<Set<string>>(() => new Set());
@@ -93,7 +103,7 @@ export function ScanImagesModal({ open, record, onClose, startOnConsent = false,
   const images = record?.images ?? [];
   const imageIndex = useMemo(() => buildFingerViewIndex(images), [images]);
   const consentImages = useMemo(() => images.filter(isConsentImage), [images]);
-  const consentImage = consentImages[0] ?? null;
+  const consentImage = hideConsent ? null : (consentImages[0] ?? null);
 
   useEffect(() => {
     if (!open) return;
@@ -220,6 +230,7 @@ export function ScanImagesModal({ open, record, onClose, startOnConsent = false,
                 </button>
               ))}
             </div>
+            {hideConsent ? null : (
             <button
               type="button"
               className={`scan-images-chip scan-images-chip-consent${showConsent ? ' is-active' : ''}`}
@@ -232,6 +243,7 @@ export function ScanImagesModal({ open, record, onClose, startOnConsent = false,
             >
               Consent
             </button>
+            )}
           </div>
           <p className="process-scan-view-hint scan-images-hint">
             {showConsent

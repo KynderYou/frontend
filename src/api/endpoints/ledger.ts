@@ -42,6 +42,11 @@ export async function addCompanyFunds(amount: string, adminId?: number): Promise
   return apiClient<LedgerData>('/api/ledger/company/funds', { method: 'POST', body: { amount, admin_id: adminId } });
 }
 
+/** PUT /api/ledger/opening-balance — Super Admin sets a member's opening balance as on 1 Jan (negative = dues) */
+export async function setOpeningBalance(memberId: number, amount: number): Promise<LedgerData> {
+  return apiClient<LedgerData>('/api/ledger/opening-balance', { method: 'PUT', body: { member_id: memberId, amount } });
+}
+
 export type CompanyEntryKind = 'receipt' | 'expense';
 
 /** POST /api/ledger/company/entries — Admin records a receipt or expense on the company ledger */

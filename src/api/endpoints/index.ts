@@ -14,6 +14,8 @@ export * from './ledger';
 export * from './mis';
 export * from './mlas';
 export * from './profile';
+export * from './traineeList';
+export * from './registration';
 export * from './reports';
 export * from './reviews';
 export * from './rightsMaster';

@@ -21,7 +21,6 @@ export type {
   DashboardKpis,
   DashboardNotice,
   HealthResponse,
-  HelloResponse,
   HttpMethod,
   LedgerData,
   LedgerEntryRow,

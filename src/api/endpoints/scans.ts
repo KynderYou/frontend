@@ -32,9 +32,11 @@ export async function createMlaScan(
     gender: string;
     client_type: string;
     referred_by: string;
+    referrer_id?: number | null;
     mrp: string;
     client_price?: string;
     cw?: boolean;
+    hide_price?: boolean;
     scan_code?: string;
     family_id?: number;
   },
@@ -52,9 +54,11 @@ export async function createMlaScan(
   formData.append('gender', fields.gender);
   formData.append('client_type', fields.client_type);
   formData.append('referred_by', fields.referred_by);
+  if (fields.referrer_id != null) formData.append('referrer_id', String(fields.referrer_id));
   formData.append('mrp', fields.mrp);
   if (fields.client_price) formData.append('client_price', fields.client_price);
   if (fields.cw) formData.append('cw', 'true');
+  if (fields.hide_price) formData.append('hide_price', 'true');
   if (fields.scan_code) {
     formData.append('scan_code', fields.scan_code);
   }
@@ -83,6 +87,11 @@ export async function exportMlaScan(scanId: number): Promise<MlaScan> {
     throw new Error('Export not available in demo mode');
   }
   return apiClient<MlaScan>(`/api/scans/${scanId}/export`, { method: 'POST' });
+}
+
+/** POST /api/scans/{id}/prints-downloaded — unlocks Export */
+export async function markPrintsDownloaded(scanId: number): Promise<MlaScan> {
+  return apiClient<MlaScan>(`/api/scans/${scanId}/prints-downloaded`, { method: 'POST' });
 }
 
 /** DELETE /api/scans/{id} */

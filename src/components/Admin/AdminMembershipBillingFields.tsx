@@ -12,6 +12,10 @@ type AdminMembershipBillingFieldsProps = {
   mentorRequired?: boolean;
   mlaMode?: boolean;
   mlaTypeRequired?: boolean;
+  /** Mentor login: DNAi Mentor or SLC Trainer. */
+  mentorMode?: boolean;
+  /** Edit modal shows DOJ and subscription expiry next to DOB instead. */
+  hideDates?: boolean;
 };
 
 export function AdminMembershipBillingFields({
@@ -23,6 +27,8 @@ export function AdminMembershipBillingFields({
   mentorRequired = false,
   mlaMode = false,
   mlaTypeRequired = false,
+  mentorMode = false,
+  hideDates = false,
 }: AdminMembershipBillingFieldsProps) {
   const needsMentor = consultantMode || mentorRequired;
   const tierNames =
@@ -68,6 +74,21 @@ export function AdminMembershipBillingFields({
             </div>
           </label>
         ) : null}
+        {mentorMode ? (
+          <label className="form-field">
+            <span className="form-label">Designation</span>
+            <div className="form-select-wrap">
+              <select
+                className="form-input form-select"
+                value={form.mlaType === 'Trainer' ? 'Trainer' : ''}
+                onChange={(e) => update('mlaType', e.target.value)}
+              >
+                <option value="">DNAi Mentor</option>
+                <option value="Trainer">SLC Trainer</option>
+              </select>
+            </div>
+          </label>
+        ) : null}
         <label className="form-field">
           <span className="form-label">Mentored by{needsMentor ? ' *' : ''}</span>
           <div className="form-select-wrap">
@@ -106,12 +127,14 @@ export function AdminMembershipBillingFields({
           </div>
         </label>
         <BillingSlabField value={form.billing} onChange={(digits) => update('billing', digits)} />
+        {!hideDates ? (
+          <>
         <label className="form-field">
           <span className="form-label">Date of joining</span>
           <input className="form-input" type="date" value={form.doj} onChange={(e) => update('doj', e.target.value)} />
         </label>
         <label className="form-field">
-          <span className="form-label">Expiry date</span>
+          <span className="form-label">Subscription expiry</span>
           <input
             className="form-input"
             type="date"
@@ -119,6 +142,8 @@ export function AdminMembershipBillingFields({
             onChange={(e) => update('expiryDate', e.target.value)}
           />
         </label>
+          </>
+        ) : null}
         {!consultantMode ? (
           <label className="form-field">
             <span className="form-label">Opening balance</span>

@@ -6,7 +6,7 @@ import { useClientPagination } from '../../hooks/useClientPagination';
 import { EmptyState } from '../common/EmptyState';
 import { TablePager } from '../common/TablePager';
 import { useToast } from '../common/ToastProvider';
-import { SkeletonLedgerBody, SkeletonSubtitle } from '../common/Skeleton';
+import { SkeletonLedgerBody } from '../common/Skeleton';
 import { NotificationButton } from '../Layout/NotificationButton';
 import { ProfileAvatarButton } from '../Layout/ProfileAvatarButton';
 import { useCurrentMember } from '../Auth/MemberContext';
@@ -319,18 +319,8 @@ export function WalletPage({ onOpenMobileMenu, onOpenProfile }: WalletPageProps)
             }}
           >
             {isAdmin ? 'Wallet' : 'My Wallet'}
+            {viewingName ? ` · ${viewingName}` : ''}
           </h1>
-          <p className="page-subtitle" style={{ margin: '8px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            {loading && !data ? (
-              <SkeletonSubtitle />
-            ) : viewingName ? (
-              `Viewing ${viewingName}'s wallet.`
-            ) : isAdmin ? (
-              'Credit or debit anyone’s wallet.'
-            ) : (
-              'CAS, material purchase and testimonial credits. Move money to My Ledger when you need it.'
-            )}
-          </p>
         </div>
         <div className="page-header-actions">
           <button type="button" className="btn-icon mobile-menu-btn" aria-label="Open menu" onClick={onOpenMobileMenu}>

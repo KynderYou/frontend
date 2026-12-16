@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getMe, getMisScans } from '../../api';
+import { getMisScans } from '../../api';
 import { colors, radius, spacing, typography } from '../../styles/theme';
 import { EmptyState } from '../common/EmptyState';
 import { SkeletonTableCard } from '../common/Skeleton';
@@ -8,7 +8,6 @@ import { NotificationButton } from '../Layout/NotificationButton';
 import { ProfileAvatarButton } from '../Layout/ProfileAvatarButton';
 import { mapMisScans } from './misApiMapper';
 import { MONTH_LABELS, NETWORK_YEAR, type MlaMember, type NetworkScan } from './misData';
-import { isAdminRole } from '../../utils/roles';
 
 const theme = colors.light;
 const PAGE_SIZE = 12;
@@ -35,14 +34,11 @@ export function MisScansPage({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [viewerRole, setViewerRole] = useState<string | null>(null);
 
   const loadScans = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const [member, result] = await Promise.all([
-        getMe(signal),
-        getMisScans(
+      const result = await getMisScans(
           {
             year: NETWORK_YEAR,
             page,
@@ -53,10 +49,8 @@ export function MisScansPage({
             archived: true,
           },
           signal,
-        ),
-      ]);
+        );
       const mapped = mapMisScans(result);
-      setViewerRole(member.role);
       setRows(mapped.rows);
       setMlaMembers(mapped.mlaMembers);
       setTotal(mapped.total);
@@ -93,13 +87,6 @@ export function MisScansPage({
 
   const hasFilters = query.trim() !== '' || mlaFilter !== 'All' || monthFilter !== 'All';
   const showMlaFilter = mlaMembers.length > 1;
-  const subtitle =
-    isAdminRole(viewerRole)
-      ? `Scans whose fingerprint images were deleted from the recycle bin · ${NETWORK_YEAR}`
-      : viewerRole === 'Mentor'
-        ? `Archived scans from you, your consultants and MLAs · ${NETWORK_YEAR}`
-        : `Your archived scans · ${NETWORK_YEAR}`;
-
   if (loadError) {
     return (
       <section className="page-section mis-page">
@@ -128,9 +115,6 @@ export function MisScansPage({
           >
             MIS · Scan Archive
           </h1>
-          <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            {subtitle}
-          </p>
         </div>
         <div className="page-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <button type="button" className="btn-icon mobile-menu-btn" aria-label="Open menu" onClick={onOpenMobileMenu}>

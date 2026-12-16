@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ApiError, activateLogin, login, resendVerification } from '../../api';
 import type { LoginGate, LoginResponse, Member } from '../../api';
-import logo from '../../assets/midna-logo.png';
+import { BrandLogos } from '../common/BrandLogos';
+import { RegisterForm } from './RegisterForm';
 import { parseLoginGateDetail } from '../../utils/loginGates';
 
 type AuthPageProps = {
@@ -19,6 +20,7 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
   const [activateAmount, setActivateAmount] = useState(499);
   const [resendMessage, setResendMessage] = useState('');
   const [resending, setResending] = useState(false);
+  const [mode, setMode] = useState<'signin' | 'register'>('signin');
 
   const finishLogin = (result: LoginResponse) => {
     onAuthenticated(result.member, result.gates ?? []);
@@ -30,8 +32,8 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
     const email = String(data.get('email') ?? '').trim();
     const password = String(data.get('password') ?? '');
 
-    if (!email || !password) {
-      setError('Enter email and password.');
+    if (!email) {
+      setError('Enter your member email.');
       return;
     }
 
@@ -104,16 +106,27 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
     }
   };
 
+  if (mode !== 'signin') {
+    return (
+      <main className="auth-page">
+        <section className="auth-card auth-card--compact" aria-label="Register">
+          <div className="auth-form-panel">
+            <BrandLogos className="auth-logo" height={52} />
+            <RegisterForm onBack={() => setMode('signin')} />
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="auth-page">
       <section className="auth-card auth-card--compact" aria-label="Member sign in">
         <div className="auth-form-panel">
-          <img className="auth-logo" src={logo} alt="Midna" />
+          <BrandLogos className="auth-logo" height={52} />
 
           <div className="auth-heading">
-            <span className="auth-eyebrow">Member portal</span>
             <h1>Member sign in</h1>
-            <p>Sign in with your Midna member email.</p>
           </div>
 
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
@@ -128,7 +141,7 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
                   name="email"
                   type="email"
                   autoComplete="email"
-                  placeholder="name@midna.com"
+                  placeholder="you@example.com"
                   disabled={loading}
                 />
               </div>
@@ -173,8 +186,8 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
                 <input name="remember" type="checkbox" />
                 <span>Remember me</span>
               </label>
-              <button type="button" className="auth-text-button">
-                Need help?
+              <button type="button" className="auth-text-button" onClick={() => setMode('register')}>
+                Register now
               </button>
             </div>
 

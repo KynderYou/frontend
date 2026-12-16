@@ -337,8 +337,6 @@ export const billingByMonth = currentYearSnapshot.billingByMonth;
 export const yearTotals = currentYearSnapshot.yearTotals;
 export const performanceRows = currentYearSnapshot.performanceRows;
 export const lowPerformers = currentYearSnapshot.lowPerformers;
-export const LAST_QUARTER_MONTHS = currentYearSnapshot.lastQuarterMonths;
-export const LAST_QUARTER_LABEL = currentYearSnapshot.lastQuarterLabel;
 
 export function formatMoney(value: number): string {
   return `₹${value.toLocaleString('en-IN')}`;

@@ -83,10 +83,12 @@ type FingerprintSheetModalProps = {
   images: ScanImage[];
   loading?: boolean;
   onClose: () => void;
+  /** Called after the sheet is saved (Upload: this unlocks Export). */
+  onDownloaded?: () => void;
 };
 
 /** All ten centre-view prints on one sheet, grouped by hand. */
-export function FingerprintSheetModal({ open, scanId, name, images, loading, onClose }: FingerprintSheetModalProps) {
+export function FingerprintSheetModal({ open, scanId, name, images, loading, onClose, onDownloaded }: FingerprintSheetModalProps) {
   const index = useMemo(() => buildFingerViewIndex(images), [images]);
   const centrePrints = useMemo(
     () =>
@@ -106,6 +108,7 @@ export function FingerprintSheetModal({ open, scanId, name, images, loading, onC
       const byFinger = new Map<string, ScanImage>(centrePrints.map(({ finger, image }) => [finger, image]));
       const heading = name ? `Scan ID: ${scanId} · Name: ${name}` : `Scan ID: ${scanId}`;
       triggerBlobDownload(await renderSheetPng(heading, (finger) => byFinger.get(finger)), `${scanId}.png`);
+      onDownloaded?.();
     } catch {
       setSaveError('Could not download the images. Please try again.');
     } finally {

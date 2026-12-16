@@ -153,11 +153,6 @@ export function DashboardKpis({
           >
             Dashboard
           </h1>
-          <p className="page-subtitle" style={{ margin: '8px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            {companyWide
-              ? 'Company-wide scans and billing across all members, plus notices and top performers.'
-              : 'Track your scans, billing, notices, and top performers.'}
-          </p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

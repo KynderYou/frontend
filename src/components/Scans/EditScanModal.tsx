@@ -1,3 +1,4 @@
+import type { TraineeOption } from '../../api';
 import { useEffect, useState } from 'react';
 import { colors } from '../../styles/theme';
 import type { ScanDetails } from './scanTypes';
@@ -11,7 +12,7 @@ type EditScanModalProps = {
   scanId: string;
   initial: ScanDetails;
   /** Mentor trainee directory names for Referred by */
-  traineeNames?: string[];
+  referralOptions?: TraineeOption[];
   onClose: () => void;
   onSave: (details: ScanDetails) => void;
   hideReferredBy?: boolean;
@@ -21,7 +22,7 @@ export function EditScanModal({
   open,
   scanId,
   initial,
-  traineeNames = [],
+  referralOptions,
   onClose,
   onSave,
   hideReferredBy = false,
@@ -70,6 +71,7 @@ export function EditScanModal({
       gender: form.gender,
       mrp: form.mrp,
       clientPrice: form.clientPrice ?? '',
+      referrerId: form.referrerId ?? null,
     });
     onClose();
   };
@@ -112,7 +114,7 @@ export function EditScanModal({
               scanId={scanId}
               value={form}
               onChange={setForm}
-              traineeNames={traineeNames}
+              referralOptions={referralOptions}
               hideReferredBy={hideReferredBy}
             />
           </div>

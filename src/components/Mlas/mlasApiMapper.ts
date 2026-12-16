@@ -48,7 +48,3 @@ export function mapMlaScans(scans: MlaScanApi[]): MlaScan[] {
     status: mapScanStatus(scan.status),
   }));
 }
-
-export function mlaCountFor(mentorId: string, mlas: Mla[]): number {
-  return mlas.filter((mla) => mla.mentorId === mentorId).length;
-}

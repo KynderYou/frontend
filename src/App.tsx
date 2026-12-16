@@ -29,6 +29,8 @@ import { AdminTopUpsPage } from './components/Admin/AdminTopUpsPage';
 import { ReviewRewardsPage } from './components/Admin/ReviewRewardsPage';
 import { RightsMasterPage } from './components/Admin/RightsMasterPage';
 import { StatusMasterPage } from './components/Admin/StatusMasterPage';
+import { RegistrationsPage } from './components/Admin/RegistrationsPage';
+import { TraineeListPage } from './components/Admin/TraineeListPage';
 import { NetworkPage } from './components/Network/NetworkPage';
 import { MentorTraineesPage } from './components/Trainees/MentorTraineesPage';
 import { MentorMlasPage } from './components/Mlas/MentorMlasPage';
@@ -389,6 +391,18 @@ function App() {
                 initialRequestId={topUpId}
                 onNavigate={navigate}
               />
+            ) : view === 'admin-registrations' ? (
+              <RegistrationsPage
+                onOpenMobileMenu={() => setMobileMenuOpen(true)}
+                onOpenProfile={() => navigate('profile')}
+                onNavigate={navigate}
+              />
+            ) : view === 'admin-referral-tags' ? (
+              <TraineeListPage
+                onOpenMobileMenu={() => setMobileMenuOpen(true)}
+                onOpenProfile={() => navigate('profile')}
+                onNavigate={navigate}
+              />
             ) : view === 'admin-review-rewards' ? (
               <ReviewRewardsPage
                 onOpenMobileMenu={() => setMobileMenuOpen(true)}
@@ -413,6 +427,13 @@ function App() {
               <MentorTraineesPage
                 onOpenMobileMenu={() => setMobileMenuOpen(true)}
                 onOpenProfile={() => navigate('profile')}
+              />
+            ) : view === 'mentor-trainee-list' ? (
+              <TraineeListPage
+                readOnly
+                onOpenMobileMenu={() => setMobileMenuOpen(true)}
+                onOpenProfile={() => navigate('profile')}
+                onNavigate={navigate}
               />
             ) : view === 'mentor-mlas' ? (
               <MentorMlasPage

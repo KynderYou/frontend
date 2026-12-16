@@ -1,15 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ReportRecord } from './reportTypes';
+/** Mentee asks in up to 5 minutes; the mentor's reply (CAS page) may run 10. */
+export const MENTEE_MAX_SECONDS = 5 * 60;
+export const MENTOR_MAX_SECONDS = 10 * 60;
 
-const MAX_SECONDS = 240;
+type RecordLike = { scanId: string; details: { name: string } };
 
-type CabRequestModalProps = {
-  record: ReportRecord | null;
+type CabRequestModalProps<T extends RecordLike> = {
+  record: T | null;
   onClose: () => void;
-  onSend: (record: ReportRecord, audio: Blob, filename: string) => Promise<boolean>;
+  onSend: (record: T, audio: Blob, filename: string, seconds: number) => Promise<boolean>;
+  maxSeconds?: number;
+  title?: string;
+  hint?: string;
+  sendLabel?: string;
 };
 
-type Recording = { blob: Blob; url: string; filename: string };
+type Recording = { blob: Blob; url: string; filename: string; seconds: number };
 
 function pickMimeType(): string {
   const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
@@ -26,8 +32,16 @@ function clock(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-/** MLA records a voice note asking their mentor for CAS inputs on one scan. */
-export function CabRequestModal({ record, onClose, onSend }: CabRequestModalProps) {
+/** Records a CAS voice note: the MLA asking their mentor for inputs, or the mentor's reply. */
+export function CabRequestModal<T extends RecordLike>({
+  record,
+  onClose,
+  onSend,
+  maxSeconds = MENTEE_MAX_SECONDS,
+  title = 'Request CAS',
+  hint = 'Share a voice note to your mentor about the client and specific inputs needed for you (not more than 5 mins).',
+  sendLabel = 'Send request',
+}: CabRequestModalProps<T>) {
   const [recording, setRecording] = useState<Recording | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -90,6 +104,7 @@ export function CabRequestModal({ record, onClose, onSend }: CabRequestModalProp
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.push(e.data);
       };
+      const startedAt = Date.now();
       recorder.onstop = () => {
         stopTracks();
         setIsRecording(false);
@@ -99,18 +114,22 @@ export function CabRequestModal({ record, onClose, onSend }: CabRequestModalProp
           setError('Nothing was recorded. Check your microphone and try again.');
           return;
         }
-        setRecording({ blob, url: URL.createObjectURL(blob), filename: `cab-request-${record.scanId}.${extensionFor(type)}` });
+        setRecording({
+          blob,
+          url: URL.createObjectURL(blob),
+          filename: `cab-${record.scanId}.${extensionFor(type)}`,
+          seconds: Math.min(maxSeconds, Math.round((Date.now() - startedAt) / 1000)),
+        });
       };
       recorderRef.current = recorder;
       setRecording(null);
       setSeconds(0);
       recorder.start();
       setIsRecording(true);
-      const startedAt = Date.now();
       timerRef.current = window.setInterval(() => {
         const elapsed = Math.floor((Date.now() - startedAt) / 1000);
         setSeconds(elapsed);
-        if (elapsed >= MAX_SECONDS && recorder.state === 'recording') recorder.stop();
+        if (elapsed >= maxSeconds && recorder.state === 'recording') recorder.stop();
       }, 500);
     } catch {
       stopTracks();
@@ -121,7 +140,7 @@ export function CabRequestModal({ record, onClose, onSend }: CabRequestModalProp
   const send = async () => {
     if (!recording || sending) return;
     setSending(true);
-    const ok = await onSend(record, recording.blob, recording.filename);
+    const ok = await onSend(record, recording.blob, recording.filename, recording.seconds);
     setSending(false);
     if (ok) onClose();
   };
@@ -144,7 +163,7 @@ export function CabRequestModal({ record, onClose, onSend }: CabRequestModalProp
         <div className="modal-header">
           <div>
             <h2 id="cab-request-title" className="modal-title">
-              Request CAS
+              {title}
             </h2>
             <p className="modal-subtitle">
               Scan {record.scanId} · {record.details.name || 'Client'}
@@ -179,10 +198,10 @@ export function CabRequestModal({ record, onClose, onSend }: CabRequestModalProp
               <strong>{isRecording ? `Recording… ${clock(seconds)}` : recording ? 'Voice note ready' : 'Tap to record'}</strong>
               <span>
                 {isRecording
-                  ? `Tap again to stop · up to ${clock(MAX_SECONDS)}`
+                  ? `Tap again to stop · up to ${clock(maxSeconds)}`
                   : recording
                     ? 'Play it back below, or tap the mic to record again.'
-                    : 'Share a voice note to your mentor about the client and specific inputs needed for you (not more than 3-4 mins).'}
+                    : hint}
               </span>
             </div>
           </div>
@@ -196,7 +215,7 @@ export function CabRequestModal({ record, onClose, onSend }: CabRequestModalProp
             Cancel
           </button>
           <button type="button" className="btn-pill-primary" onClick={() => void send()} disabled={!recording || isRecording || sending}>
-            {sending ? 'Sending…' : 'Send request'}
+            {sending ? 'Sending…' : sendLabel}
           </button>
         </div>
       </div>

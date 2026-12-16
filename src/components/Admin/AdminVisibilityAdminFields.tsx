@@ -57,6 +57,26 @@ export function AdminVisibilityAdminFields({
           </div>
         </label>
         <label className="form-field">
+          <span className="form-label">Name in report</span>
+          <input
+            className="form-input"
+            value={form.reportName}
+            maxLength={120}
+            placeholder="Their own name"
+            onChange={(e) => update('reportName', e.target.value)}
+          />
+        </label>
+        <label className="form-field">
+          <span className="form-label">UID</span>
+          <input
+            className="form-input"
+            value={form.uid}
+            maxLength={64}
+            placeholder="From their report"
+            onChange={(e) => update('uid', e.target.value)}
+          />
+        </label>
+        <label className="form-field">
           <span className="form-label">MIS training</span>
           <input
             className="form-input"
@@ -89,21 +109,13 @@ export function AdminVisibilityAdminFields({
             onChange={(e) => update('remarks', e.target.value)}
           />
         </label>
-        <label className="form-field admin-form-checkbox">
-          <input type="checkbox" checked={form.certified} onChange={(e) => update('certified', e.target.checked)} />
-          <span className="form-label" style={{ margin: 0 }}>
+        <div className="form-field">
+          <span className="form-label">Certification</span>
+          <label className="form-check">
+            <input type="checkbox" checked={form.certified} onChange={(e) => update('certified', e.target.checked)} />
             Certified
-          </span>
-        </label>
-        <label className="form-field">
-          <span className="form-label">Competency expiry</span>
-          <input
-            className="form-input"
-            type="date"
-            value={form.competencyExpiry}
-            onChange={(e) => update('competencyExpiry', e.target.value)}
-          />
-        </label>
+          </label>
+        </div>
       </div>
     </div>
   );

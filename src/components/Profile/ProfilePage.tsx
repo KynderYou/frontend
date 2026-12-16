@@ -24,12 +24,15 @@ type ProfilePageProps = {
 };
 
 /** Subscription tiers — billing % pulled from the plan reference table */
-type SubscriptionTier = 'Gold' | 'Diamond' | 'Platinum' | 'Ultima';
+type SubscriptionTier = 'Copper' | 'Silver' | 'Gold' | 'Diamond' | 'Platinum' | 'Radium' | 'Ultima';
 
 const subscriptionTiers: Record<SubscriptionTier, { emoji: string; color: string; bg: string; billing: string }> = {
-  Gold: { emoji: '🥇', color: severityTokens.medium.text, bg: severityTokens.medium.bg, billing: '30%' },
-  Diamond: { emoji: '💎', color: metricColors.blue.text, bg: metricColors.blue.bg, billing: '25%' },
-  Platinum: { emoji: '🏆', color: '#475467', bg: theme['bg-muted'], billing: '20%' },
+  Copper: { emoji: '🥉', color: severityTokens.medium.text, bg: severityTokens.medium.bg, billing: '50%' },
+  Silver: { emoji: '🥈', color: '#475467', bg: theme['bg-muted'], billing: '40%' },
+  Gold: { emoji: '🥇', color: severityTokens.medium.text, bg: severityTokens.medium.bg, billing: '35%' },
+  Diamond: { emoji: '💎', color: metricColors.blue.text, bg: metricColors.blue.bg, billing: '30%' },
+  Platinum: { emoji: '🏆', color: '#475467', bg: theme['bg-muted'], billing: '25%' },
+  Radium: { emoji: '⚛️', color: metricColors.purple.text, bg: metricColors.purple.bg, billing: '20%' },
   Ultima: { emoji: '👑', color: metricColors.purple.text, bg: metricColors.purple.bg, billing: '16%' },
 };
 
@@ -74,8 +77,7 @@ function roleBadgeFor(role: string, isTrainee: boolean, mlaType: string): { labe
 }
 
 function asTier(value: string): SubscriptionTier {
-  if (value === 'Gold' || value === 'Diamond' || value === 'Platinum' || value === 'Ultima') return value;
-  return 'Gold';
+  return value in subscriptionTiers ? (value as SubscriptionTier) : 'Gold';
 }
 
 async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
@@ -600,9 +602,6 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
             >
               My Profile
             </h1>
-            <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-              Manage your certification, mentorship, and billing details.
-            </p>
           </div>
         </div>
         <div className="page-header-actions">
@@ -727,9 +726,6 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
                 </span>
               )}
             </h2>
-            <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-              {profile.mail_id} · {formatMid(profile.mid)}
-            </p>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
               <Pill label={currentStatus} color={statusTone.color} bg={statusTone.bg} dot pulse />
               <Pill label={currentTier} color={tier.color} bg={tier.bg} emoji={tier.emoji} />

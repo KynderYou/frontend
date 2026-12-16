@@ -29,19 +29,21 @@ import { applyReportUpdate, reportListToRecords } from './reportApiMapper';
 import { ClientPhoneModal } from './ClientPhoneModal';
 import { type ReportRecord } from './reportTypes';
 import {
-  isTopPackage,
-  mlaCanDownloadPlan,
+  formatPrice,
+  canDownloadPrice,
+  priceOf,
   memberTypeOf,
-  mlaDownloadBlockedTitle,
+  downloadBlockedTitle,
   packageForPlan,
-  type ReportPlan,
+  upgradePricesAbove,
 } from './reportPackages';
 import { useCursorTooltip } from '../../hooks/useCursorTooltip';
 import { displayReportStatus, isReportReady, matchesReportStatusFilter, REPORT_STATUS_FILTERS, reportStatusStyles, type ReportStatusFilter } from '../Scans/scanStatusStyles';
 import { UpgradeReportModal } from './UpgradeReportModal';
 import { InfoTip } from '../common/InfoTip';
 import { initials } from '../../utils/initials';
-import { isMlaLogin, isTraineeLogin, useCurrentMember } from '../Auth/MemberContext';
+import { whatsappUrl } from '../../utils/whatsapp';
+import { isTraineeLogin, useCurrentMember } from '../Auth/MemberContext';
 import { isAdminRole } from '../../utils/roles';
 
 const theme = colors.light;
@@ -68,7 +70,7 @@ function reportMetaLine(row: ReportRecord, ready: boolean): string {
     return row.generatedAt ? `${row.status} since ${row.generatedAt}` : row.status;
   }
   const price = row.details.clientPrice ? `your price ${row.details.clientPrice}` : '';
-  return [size, row.generatedAt, row.plan, price].filter(Boolean).join(' · ');
+  return [size, row.generatedAt, row.details.mrp || row.plan, price].filter(Boolean).join(' · ');
 }
 
 function apiErrorDetail(err: unknown, fallback: string) {
@@ -105,14 +107,11 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   const [deletingRecord, setDeletingRecord] = useState<ReportRecord | null>(null);
   const currentMember = useCurrentMember();
   const isAdminViewer = isAdminRole(currentMember?.role);
-  const isMlaViewer = isMlaLogin(currentMember);
-  const mlaType = currentMember?.mla_type ?? '';
   const viewerType = memberTypeOf(currentMember);
   /** Ledger balance for field members; null for Admin/HO, who have no wallet. */
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [walletChecked, setWalletChecked] = useState(false);
   /** Mentors / trainees / MLAs need ledger balance for report actions; Admin/HO does not. */
-  const [walletRequired, setWalletRequired] = useState(false);
   const [memberId, setMemberId] = useState<number | null>(null);
   const [isMentor, setIsMentor] = useState(false);
   const [isTrainee, setIsTrainee] = useState(false);
@@ -129,7 +128,6 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
       const trainee = isTraineeLogin(member);
       setIsTrainee(trainee);
       const needsWallet = !trainee && (member.role === 'Mentor' || member.role === 'Trainee' || member.role === 'MLA');
-      setWalletRequired(needsWallet);
       if (needsWallet) {
         const ledger = await getMyLedger(signal);
         const balance = ledger.available_balance ?? 0;
@@ -212,13 +210,13 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   const reportDues = walletBalance !== null && walletBalance < 0 ? -walletBalance : 0;
   const duesTitle = `Your ledger balance is −₹${reportDues.toLocaleString('en-IN')} · top up to download`;
 
-  const mlaDownloadBlocked = (row: ReportRecord) =>
-    isMlaViewer && !mlaCanDownloadPlan(mlaType, row.plan);
+  const downloadMax = currentMember?.report_download_max;
+  const mlaDownloadBlocked = (row: ReportRecord) => !canDownloadPrice(downloadMax, priceOf(row.details.mrp));
 
   const downloadTitle = (row: ReportRecord, ready: boolean) => {
     if (reportDues > 0) return duesTitle;
     if (!ready) return 'The report can be downloaded once it is Ready to Download';
-    if (mlaDownloadBlocked(row)) return mlaDownloadBlockedTitle(mlaType, row.plan);
+    if (mlaDownloadBlocked(row)) return downloadBlockedTitle(downloadMax, priceOf(row.details.mrp));
     return 'Download report PDF';
   };
 
@@ -256,9 +254,9 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   // Mentors debit requested CAS from the CAS page; here the column only shows its state.
   const cabDisabled = (row: ReportRecord) => !canRequestCab(row);
 
-  const handleRequestCab = async (record: ReportRecord, audio: Blob, filename: string) => {
+  const handleRequestCab = async (record: ReportRecord, audio: Blob, filename: string, seconds: number) => {
     try {
-      const res = await requestCabInputs(record.scanId, audio, filename);
+      const res = await requestCabInputs(record.scanId, audio, filename, seconds);
       setRecords((prev) => prev.map((row) => (row.id === record.id ? { ...row, cabRequestedAt: res.requested_at } : row)));
       showSuccess(`Voice note sent. Your mentor will share inputs for scan ${record.scanId}.`);
       void loadReports();
@@ -302,7 +300,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
       return;
     }
     if (mlaDownloadBlocked(record)) {
-      showError(mlaDownloadBlockedTitle(mlaType, record.plan));
+      showError(downloadBlockedTitle(downloadMax, priceOf(record.details.mrp)));
       return;
     }
     if (record.flaggedX && !record.details.phone.trim()) {
@@ -337,13 +335,13 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   const downloadLocked = (row: ReportRecord, ready: boolean) =>
     isViewOnlyRow(row) || !ready || walletBlocked || reportDues > 0 || mlaDownloadBlocked(row);
 
-  const handleUpgrade = async (record: ReportRecord, targetPlan: ReportPlan) => {
+  const handleUpgrade = async (record: ReportRecord, targetPrice: number) => {
     if (submitting) return;
     setSubmitting(true);
     try {
-      const updated = await upgradeReport(record.numericId, targetPlan);
+      const updated = await upgradeReport(record.numericId, String(targetPrice));
       setRecords((prev) => applyReportUpdate(prev, updated));
-      showSuccess(`Scan ${record.scanId} upgraded to ${targetPlan}. The upgraded report will be available shortly.`);
+      showSuccess(`Scan ${record.scanId} upgraded to ${formatPrice(targetPrice)}. The upgraded report will be available shortly.`);
     } catch (err) {
       showError(apiErrorDetail(err, 'Upgrade failed. Please try again.'));
     } finally {
@@ -382,7 +380,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   const renderCard = (row: ReportRecord, index: number) => {
     const chip = reportStatusStyles(row.status);
     const ready = isReportReady(row.status);
-    const topPlan = isTopPackage(row.plan);
+    const topPlan = upgradePricesAbove(row.details.mrp).length === 0;
     const plan = packageForPlan(row.plan);
     const avatar = avatarPalette[index % avatarPalette.length];
 
@@ -430,7 +428,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
               plan.id === 'GBPB Plus' ? ' is-premium' : plan.id === 'GBPBasic' ? ' is-basic' : ''
             }`}
           >
-            {plan.id}
+            {row.details.mrp || plan.id}
           </span>
         </div>
 
@@ -552,7 +550,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
           {listPagination.pageItems.map((row, index) => {
             const chip = reportStatusStyles(row.status);
             const ready = isReportReady(row.status);
-            const topPlan = isTopPackage(row.plan);
+            const topPlan = upgradePricesAbove(row.details.mrp).length === 0;
             return (
               <tr
                 key={row.id}
@@ -564,7 +562,20 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
                   <span className="scans-table-file-static">{row.scanId}</span>
                   <span className="scans-table-meta reports-uploader">{uploaderLabel(row)}</span>
                 </td>
-                <td data-label="Name">{row.details.name || '-'}</td>
+                <td data-label="Name">
+                  {row.details.name || '-'}
+                  {row.flaggedX && row.details.phone ? (
+                    <a
+                      className="scans-table-meta"
+                      href={whatsappUrl(row.details.phone)}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Opens WhatsApp if this number has an account"
+                    >
+                      {row.details.phone} · WhatsApp
+                    </a>
+                  ) : null}
+                </td>
                 <td data-label="Gender">{row.details.gender || '-'}</td>
                 <td data-label="Report">
                   <span className="scans-table-file-static">{row.reportName}</span>
@@ -670,9 +681,6 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
           >
             {isAdminViewer ? 'Reports' : 'My Reports'}
           </h1>
-          <p className="page-subtitle" style={{ margin: '8px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            All your scans and their reports: download, upgrade, request CAS, or delete a scan. AI reports are coming soon.
-          </p>
         </div>
 
         <div className="page-header-actions">
@@ -744,11 +752,6 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
         <div className="reports-toolbar">
           <div>
             <h2 className="scans-card-title">My scans</h2>
-            <p className="scans-card-sub">
-              {walletRequired
-                  ? 'X reports on GBP Adult or GBP Basic need an upgrade or exemption before download · actions need a funded ledger (HO exempt)'
-                  : 'X reports on GBP Adult or GBP Basic need an upgrade or exemption before download'}
-            </p>
           </div>
 
           <div className="reports-toolbar-controls">

@@ -14,10 +14,6 @@ export type HealthResponse = {
   service: string;
 };
 
-export type HelloResponse = {
-  message: string;
-};
-
 /** Slim identity from login /auth/me */
 export type MemberNav = {
   ho_trainees: boolean;
@@ -37,6 +33,8 @@ export type MemberNav = {
   mis?: boolean;
   wallet?: boolean;
   mis_network?: boolean;
+  reports?: boolean;
+  registrations?: boolean;
 };
 
 export type Member = {
@@ -50,6 +48,14 @@ export type Member = {
   avatar_url?: string | null;
   branding?: string;
   mla_type?: string;
+  subscription?: string;
+  /** Report Type prices this member may use; typed in (not picked) when report_price_typed. */
+  report_prices?: number[];
+  report_price_typed?: boolean;
+  /** Diamond and up: may tick Hide price on upload. */
+  can_hide_price?: boolean;
+  /** Highest report price this member may download; null = no cap (admins), 0 = Copper. */
+  report_download_max?: number | null;
 };
 
 /** Full profile from /profile/me */
@@ -83,6 +89,7 @@ export type MemberProfile = {
   mentored_by: string;
   admin_by: string;
   remarks: string;
+  gpay_details?: string;
   avatar_url: string | null;
 };
 
@@ -98,6 +105,7 @@ export type ProfileUpdatePayload = {
   uid?: string;
   services?: string;
   availability?: string;
+  gpay_details?: string;
 };
 
 export type Certification = {
@@ -183,6 +191,8 @@ export type MlaScanDetails = {
   gender: string;
   mrp: string;
   client_price?: string;
+  referrer_id?: number | null;
+  hide_price?: boolean;
 };
 
 export type MlaScanImage = {
@@ -203,6 +213,8 @@ export type MlaScan = {
   details: MlaScanDetails;
   details_saved: boolean;
   exported: boolean;
+  /** Fingerprints downloaded from the Scan ID — Export unlocks after this. */
+  prints_downloaded?: boolean;
   images: MlaScanImage[];
   /** Trainee who uploaded on the mentor's behalf */
   uploaded_by?: string | null;
@@ -229,6 +241,8 @@ export type MlaScanUpdatePayload = {
   gender?: string;
   mrp?: string;
   client_price?: string;
+  referrer_id?: number | null;
+  hide_price?: boolean;
 };
 
 export type HoScan = {
@@ -566,6 +580,8 @@ export type LedgerData = {
   viewing_member_id?: number | null;
   viewing_name?: string | null;
   viewing_role?: string | null;
+  /** Where this member pays top-ups: their admin's GPay / UPI details. */
+  gpay_details?: string;
 };
 
 export type CompanyLedgerEntryApi = {
@@ -673,12 +689,29 @@ export type AdminMemberApi = {
   remarks?: string;
   certified?: boolean;
   competency_expiry?: string | null;
+  /** Courier address: street, city, state - pincode. */
+  address?: string;
+  /** Name printed on reports; blank = their own name. */
+  report_name?: string;
+  uid?: string;
+  /** The report they uploaded when registering. */
+  registration_report_id?: number | null;
+} & AdminPersonalFields;
+
+/** Registration details; editable in Associate Master. */
+export type AdminPersonalFields = {
+  dob?: string | null;
+  qualification?: string;
+  personal_email?: string;
+  address_line?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
 };
 
 export type AdminMembersStateApi = {
   members: AdminMemberApi[];
 };
-
 
 export type AdminMentorApi = {
   id: number;
@@ -709,31 +742,17 @@ export type AdminVisibilityFieldsPayload = {
   remarks?: string;
   certified?: boolean;
   competency_expiry?: string | null;
+  report_name?: string;
+  uid?: string;
 };
 
-export type CreateAdminMemberPayload = AdminMembershipFieldsPayload &
-  AdminVisibilityFieldsPayload & {
-    name: string;
-    email: string;
-    phone: string;
-    password: string;
-    role: string;
-  };
-
-export type CreateAdminMemberResultApi = {
-  message: string;
-  member: AdminMemberApi;
-};
+/** PATCH /visibility also takes the registration details. */
+export type AdminMemberUpdatePayload = AdminVisibilityFieldsPayload &
+  AdminPersonalFields & { name?: string; phone?: string };
 
 export type UpdateAdminMemberStatusResultApi = {
   message: string;
   member: AdminMemberApi;
-};
-
-export type ResetAdminMemberPasswordResultApi = {
-  message: string;
-  id: number;
-  temp_password: string;
 };
 
 export type DeleteAdminMemberResultApi = {
@@ -906,6 +925,9 @@ export type CasRowApi = {
   flagged_x: boolean;
   requested_at: string;
   audio_url: string | null;
+  /** Mentor's voice note back to the mentee. */
+  mentor_audio_url?: string | null;
+  debited?: boolean;
   debit_amount: string;
 };
 

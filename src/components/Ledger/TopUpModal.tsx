@@ -4,6 +4,7 @@ import { colors, radius, shadow, spacing } from '../../styles/theme';
 const theme = colors.light;
 
 const TOPUP_AMOUNTS = [
+  { value: '2500', label: '₹2,500' },
   { value: '5000', label: '₹5,000' },
   { value: '10000', label: '₹10,000' },
 ] as const;
@@ -14,9 +15,11 @@ type TopUpModalProps = {
   onSubmit?: (amount: string, proof: File) => Promise<void>;
   submitting?: boolean;
   error?: string;
+  /** The admin's GPay / UPI details to pay to. */
+  gpayDetails?: string;
 };
 
-export function TopUpModal({ open, onClose, onSubmit, submitting = false, error = '' }: TopUpModalProps) {
+export function TopUpModal({ open, onClose, onSubmit, submitting = false, error = '', gpayDetails = '' }: TopUpModalProps) {
   const [amount, setAmount] = useState('');
   const [proofPreview, setProofPreview] = useState<string | null>(null);
   const [proofName, setProofName] = useState<string | null>(null);
@@ -83,7 +86,7 @@ export function TopUpModal({ open, onClose, onSubmit, submitting = false, error 
             <h2 id="topup-title" className="modal-title">
               Top up
             </h2>
-            <p className="modal-subtitle">Choose ₹5,000 or ₹10,000 and upload a payment proof photo.</p>
+            <p className="modal-subtitle">Choose ₹2,500, ₹5,000 or ₹10,000 and upload a payment proof photo.</p>
           </div>
           <button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -113,6 +116,23 @@ export function TopUpModal({ open, onClose, onSubmit, submitting = false, error 
               })}
             </div>
           </fieldset>
+
+          <div className="form-field">
+            <span className="form-label">Pay by GPay</span>
+            <div
+              style={{
+                marginTop: 8,
+                padding: '12px 14px',
+                borderRadius: radius.lg,
+                background: theme['bg-muted'],
+                fontSize: 14,
+                whiteSpace: 'pre-wrap',
+                color: gpayDetails ? theme['text-primary'] : theme['text-muted'],
+              }}
+            >
+              {gpayDetails || 'Your admin has not added GPay details yet · ask them where to pay.'}
+            </div>
+          </div>
 
           <div className="form-field">
             <span className="form-label">Proof of payment</span>

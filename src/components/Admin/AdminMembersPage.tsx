@@ -1,35 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
-import { createAdminMember, deleteAdminMember, getAdminMembers, getAdminMentors, getRightsTiers } from '../../api';
+import { deleteAdminMember, getAdminMembers, getAdminMentors, getRightsTiers } from '../../api';
 import type { AdminMemberApi } from '../../api/types';
 import { isAdminRole } from '../../utils/roles';
 import { colors, spacing, typography } from '../../styles/theme';
-import { Skeleton, SkeletonTableCard } from '../common/Skeleton';
+import { SkeletonTableCard } from '../common/Skeleton';
 import { TablePager } from '../common/TablePager';
 import { useClientPagination } from '../../hooks/useClientPagination';
 import { NotificationButton } from '../Layout/NotificationButton';
 import { ProfileAvatarButton } from '../Layout/ProfileAvatarButton';
 import { useToast } from '../common/ToastProvider';
-import { AdminCreateMemberCard } from './AdminCreateMemberCard';
 import { AdminMemberProfileModal } from './AdminMemberProfileModal';
 import { AdminMembersTable } from './AdminMembersTable';
-import {
-  billingSlabError,
-  emptyAccountForm,
-  emptyMembershipForm,
-  emptyVisibilityForm,
-  membershipFormFromRightsTiers,
-  membershipFormToPayload,
-  roleNeedsMentor,
-  visibilityFormToPayload,
-  type AdminAccountFormState,
-  type AdminMembershipFormState,
-  type AdminVisibilityFormState,
-  type MentorOption,
-  type RightsTierOption,
-} from './adminProfileForm';
+import { CreateAccountModal } from './CreateAccountModal';
+import { useCurrentMember } from '../Auth/MemberContext';
+import { isSuperAdminRole } from '../../utils/roles';
+import { type MentorOption, type RightsTierOption } from './adminProfileForm';
 
 const theme = colors.light;
-const MEMBERS_PAGE_SIZE = 12;
+const MEMBERS_PAGE_SIZE = 20;
 
 type AdminMembersPageProps = {
   onOpenMobileMenu?: () => void;
@@ -42,14 +30,11 @@ export function AdminMembersPage({ onOpenMobileMenu, onOpenProfile, onNavigate }
   const [members, setMembers] = useState<AdminMemberApi[]>([]);
   const [mentors, setMentors] = useState<MentorOption[]>([]);
   const [rightsTiers, setRightsTiers] = useState<RightsTierOption[]>([]);
-  const [accountForm, setAccountForm] = useState<AdminAccountFormState>(emptyAccountForm);
-  const [membershipForm, setMembershipForm] = useState<AdminMembershipFormState>(emptyMembershipForm);
-  const [visibilityForm, setVisibilityForm] = useState<AdminVisibilityFormState>(emptyVisibilityForm);
   const [editMember, setEditMember] = useState<AdminMemberApi | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const viewerIsSuperAdmin = isSuperAdminRole(useCurrentMember()?.role);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
 
   const loadPage = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -72,20 +57,6 @@ export function AdminMembersPage({ onOpenMobileMenu, onOpenProfile, onNavigate }
         billing_percent: t.billing_percent,
       }));
       setRightsTiers(nextTiers);
-      setMembershipForm((current) => {
-        // Seed create form from Rights Master only while still on the empty default.
-        if (
-          current.masType === emptyMembershipForm.masType &&
-          current.billing === emptyMembershipForm.billing &&
-          !current.doj &&
-          !current.expiryDate &&
-          !current.opBal &&
-          !current.mentoredById
-        ) {
-          return membershipFormFromRightsTiers(nextTiers);
-        }
-        return current;
-      });
       setLoadError('');
     } catch {
       if (!signal?.aborted) setLoadError('Unable to load member accounts.');
@@ -105,66 +76,6 @@ export function AdminMembersPage({ onOpenMobileMenu, onOpenProfile, onNavigate }
     .map((member) => ({ id: String(member.id), name: member.name, role: member.role }));
 
   const membersPagination = useClientPagination(members, MEMBERS_PAGE_SIZE, members.length);
-
-  const resetCreateForms = () => {
-    setAccountForm(emptyAccountForm);
-    setMembershipForm(membershipFormFromRightsTiers(rightsTiers));
-    setVisibilityForm(emptyVisibilityForm);
-  };
-
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const name = accountForm.name.trim();
-    const email = accountForm.email.trim().toLowerCase();
-    const phone = accountForm.phone.trim();
-    const password = accountForm.password;
-    const role = accountForm.role;
-
-    if (!name || !email || !phone || !password || !role) {
-      setError('Fill all account fields.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError('Enter a valid email.');
-      return;
-    }
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
-      return;
-    }
-    if (roleNeedsMentor(role) && !membershipForm.mentoredById) {
-      setError(`Select a mentor for this ${role}.`);
-      return;
-    }
-    const billingError = billingSlabError(membershipForm.billing);
-    if (billingError) {
-      setError(billingError);
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const result = await createAdminMember({
-        name,
-        email,
-        phone,
-        password,
-        role,
-        ...membershipFormToPayload(membershipForm),
-        ...visibilityFormToPayload(visibilityForm),
-      });
-      setMembers((current) => [result.member, ...current]);
-      setError(null);
-      resetCreateForms();
-      showSuccess(result.message);
-    } catch {
-      const message = 'Unable to create account.';
-      setError(message);
-      showError(message);
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const handleDelete = async (member: AdminMemberApi) => {
     try {
@@ -190,12 +101,6 @@ export function AdminMembersPage({ onOpenMobileMenu, onOpenProfile, onNavigate }
           </div>
         </div>
         <div className="admin-members-layout" style={{ display: 'grid', gap: spacing[5] }}>
-          <div className="dash-card" style={{ padding: spacing[5] }}>
-            <Skeleton width={180} height={20} style={{ marginBottom: 20 }} />
-            {Array.from({ length: 6 }, (_, index) => (
-              <Skeleton key={index} width={`${90 - index * 5}%`} height={14} style={{ marginBottom: 14 }} />
-            ))}
-          </div>
           <SkeletonTableCard rows={10} columns={6} />
         </div>
       </section>
@@ -226,6 +131,15 @@ export function AdminMembersPage({ onOpenMobileMenu, onOpenProfile, onNavigate }
         onClose={() => setEditMember(null)}
         onSaved={handleProfileSaved}
       />
+      <CreateAccountModal
+        open={creating}
+        mentors={mentors}
+        onClose={() => setCreating(false)}
+        onCreated={(member, message) => {
+          setMembers((current) => [member, ...current]);
+          showSuccess(message);
+        }}
+      />
 
       <div className="page-header">
         <div className="page-title-block" style={{ minWidth: 0, flex: 1 }}>
@@ -242,9 +156,6 @@ export function AdminMembersPage({ onOpenMobileMenu, onOpenProfile, onNavigate }
           >
             Associate Master
           </h1>
-          <p className="page-subtitle" style={{ margin: '8px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            Admin registers membership, mentorship, and visibility · members fill the rest on profile
-          </p>
         </div>
 
         <div className="page-header-actions">
@@ -253,25 +164,19 @@ export function AdminMembersPage({ onOpenMobileMenu, onOpenProfile, onNavigate }
               <path d="M4 7h16M4 12h16M4 17h16" />
             </svg>
           </button>
+          {viewerIsSuperAdmin ? (
+            <button type="button" className="btn-pill-primary" onClick={() => setCreating(true)} style={{ height: 44, padding: '0 20px' }}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M12 5v14" />
+                <path d="M5 12h14" />
+              </svg>
+              Create account
+            </button>
+          ) : null}
           <NotificationButton onNavigate={onNavigate} />
           <ProfileAvatarButton onClick={onOpenProfile} />
         </div>
       </div>
-
-      <AdminCreateMemberCard
-        accountForm={accountForm}
-        membershipForm={membershipForm}
-        visibilityForm={visibilityForm}
-        mentors={mentors}
-        admins={admins}
-        rightsTiers={rightsTiers}
-        error={error}
-        submitting={submitting}
-        onAccountChange={setAccountForm}
-        onMembershipChange={setMembershipForm}
-        onVisibilityChange={setVisibilityForm}
-        onSubmit={handleCreate}
-      />
 
       <AdminMembersTable
         rows={membersPagination.pageItems}

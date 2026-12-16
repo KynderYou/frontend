@@ -1,14 +1,12 @@
+import { useState, type ReactNode } from 'react';
+import type { TraineeOption } from '../../api';
 import type { ScanDetails } from './scanTypes';
 import { useCurrentMember } from '../Auth/MemberContext';
-import {
-  CLIENT_PRICE_MAX,
-  CLIENT_PRICE_MIN,
-  allowedPackages,
-  canSetClientPrice,
-  memberTypeOf,
-} from '../Reports/reportPackages';
+import { formatPrice, priceOf } from '../Reports/reportPackages';
 import {
   BASE_REFERRED_BY,
+  REFERRED_BY_LABELS,
+  REF_TRAINEE,
   genderOptions,
   isValidAge,
   MAX_AGE,
@@ -29,12 +27,16 @@ type ScanDetailsFieldsProps = {
   scanIdPlaceholder?: string;
   value: ScanDetails;
   onChange: (next: ScanDetails) => void;
-  /** Mentor trainee directory names for Referred by */
-  traineeNames?: string[];
+  /** The trainees this uploader may pick in Ref by. */
+  referralOptions?: TraineeOption[];
   disabled?: boolean;
   className?: string;
   /** Trainee uploads are always referred by the trainee, so the field is hidden. */
   hideReferredBy?: boolean;
+  /** Upload: the Scan ID is assigned by the server, so the field is not shown. */
+  hideScanId?: boolean;
+  /** Extra fields placed first in the same grid (Upload: client Type / Family). */
+  children?: ReactNode;
 };
 
 export function ScanDetailsFields({
@@ -42,25 +44,27 @@ export function ScanDetailsFields({
   scanIdPlaceholder,
   value,
   onChange,
-  traineeNames = [],
+  referralOptions,
   disabled = false,
   className = 'form-grid',
   hideReferredBy = false,
+  hideScanId = false,
+  children,
 }: ScanDetailsFieldsProps) {
   const baseOptions = BASE_REFERRED_BY as readonly string[];
-  const traineeOptions = traineeNames.filter((name) => name && !baseOptions.includes(name));
-  const otherCurrent =
-    value.referredBy && !baseOptions.includes(value.referredBy) && !traineeOptions.includes(value.referredBy)
-      ? value.referredBy
-      : null;
+  const otherCurrent = value.referredBy && !baseOptions.includes(value.referredBy) ? value.referredBy : null;
+  const pickTrainee = value.referredBy === REF_TRAINEE;
+  const people = referralOptions ?? [];
   const ageInvalid = value.age.trim().length > 0 && !isValidAge(value.age);
-  const memberType = memberTypeOf(useCurrentMember());
-  const packages = allowedPackages(memberType);
-  const keepCurrent = value.mrp && !packages.some((pkg) => pkg.mrp === value.mrp) ? value.mrp : null;
-  const showClientPrice = canSetClientPrice(memberType);
-  const clientPrice = Number((value.clientPrice ?? '').replace(/[^\d.]/g, ''));
-  const clientPriceInvalid =
-    Boolean(value.clientPrice?.trim()) && !(clientPrice >= CLIENT_PRICE_MIN && clientPrice <= CLIENT_PRICE_MAX);
+  const member = useCurrentMember();
+  const prices = member?.report_prices ?? [];
+  const typedPrice = Boolean(member?.report_price_typed);
+  const canHidePrice = Boolean(member?.can_hide_price);
+  // Typed prices are checked once the member leaves the field, not on every keystroke.
+  const [priceTouched, setPriceTouched] = useState(false);
+  const currentPrice = priceOf(value.mrp);
+  const priceInvalid = typedPrice && priceTouched && Boolean(value.mrp.trim()) && !prices.includes(currentPrice);
+  const keepCurrent = !typedPrice && value.mrp && !prices.includes(currentPrice) ? value.mrp : null;
 
   const update = (key: keyof ScanDetails) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const next = e.target.value;
@@ -77,10 +81,13 @@ export function ScanDetailsFields({
 
   return (
     <div className={className}>
-      <label className="form-field">
-        <span className="form-label">Scan Id</span>
-        <input className="form-input" type="text" value={scanId} placeholder={scanIdPlaceholder} readOnly disabled />
-      </label>
+      {children}
+      {hideScanId ? null : (
+        <label className="form-field">
+          <span className="form-label">Scan Id</span>
+          <input className="form-input" type="text" value={scanId} placeholder={scanIdPlaceholder} readOnly disabled />
+        </label>
+      )}
 
       <label className="form-field">
         <span className="form-label">Name<span className="form-required" aria-hidden="true">*</span></span>
@@ -132,70 +139,105 @@ export function ScanDetailsFields({
       </label>
 
       {hideReferredBy ? null : (
-      <label className="form-field">
-        <span className="form-label">Referred By</span>
-        <div className="form-select-wrap">
-          <select className="form-input form-select" value={value.referredBy} onChange={update('referredBy')} disabled={disabled}>
-            {baseOptions.map((o) => (
-              <option key={o} value={o}>
-                {o}
-              </option>
-            ))}
-            {traineeOptions.length > 0 ? (
-              <optgroup label="My consultants">
-                {traineeOptions.map((name) => (
-                  <option key={`trainee-${name}`} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
-            {otherCurrent ? <option value={otherCurrent}>{otherCurrent}</option> : null}
-          </select>
-          <Chevron />
-        </div>
-      </label>
+        <label className="form-field">
+          <span className="form-label">Ref by</span>
+          <div className="form-select-wrap">
+            <select
+              className="form-input form-select"
+              value={value.referredBy}
+              onChange={(e) => onChange({ ...value, referredBy: e.target.value, referrerId: null })}
+              disabled={disabled}
+            >
+              {baseOptions.map((o) => (
+                <option key={o} value={o}>
+                  {REFERRED_BY_LABELS[o] ?? o}
+                </option>
+              ))}
+              {otherCurrent ? <option value={otherCurrent}>{otherCurrent}</option> : null}
+            </select>
+            <Chevron />
+          </div>
+        </label>
       )}
+
+      {!hideReferredBy && pickTrainee ? (
+        <label className="form-field">
+          <span className="form-label">
+            Trainee
+            <span className="form-required" aria-hidden="true">*</span>
+          </span>
+          <div className="form-select-wrap">
+            <select
+              className="form-input form-select"
+              value={value.referrerId ?? ''}
+              onChange={(e) => onChange({ ...value, referrerId: e.target.value ? Number(e.target.value) : null })}
+              disabled={disabled}
+            >
+              <option value="">{people.length ? 'Select trainee' : 'No trainees assigned to you'}</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <Chevron />
+          </div>
+        </label>
+      ) : null}
 
       <label className="form-field">
         <span className="form-label">Report Type<span className="form-required" aria-hidden="true">*</span></span>
-        <div className="form-select-wrap">
-          <select className="form-input form-select" value={value.mrp} onChange={update('mrp')} disabled={disabled}>
-            <option value="" disabled>
-              Choose package
-            </option>
-            {packages.map((pkg) => (
-              <option key={pkg.id} value={pkg.mrp}>
-                {pkg.mrp}
+        {typedPrice ? (
+          <>
+            <input
+              className="form-input"
+              type="text"
+              inputMode="numeric"
+              placeholder={prices.map(formatPrice).join(' / ')}
+              value={value.mrp.replace(/[^\d]/g, '')}
+              onChange={(e) => {
+                setPriceTouched(false);
+                onChange({ ...value, mrp: e.target.value.replace(/\D/g, '').slice(0, 5) });
+              }}
+              onBlur={() => setPriceTouched(true)}
+              disabled={disabled}
+              aria-invalid={priceInvalid}
+            />
+            {priceInvalid ? (
+              <span className="form-field-error">Enter one of {prices.map(formatPrice).join(', ')}</span>
+            ) : null}
+          </>
+        ) : (
+          <div className="form-select-wrap">
+            <select className="form-input form-select" value={value.mrp} onChange={update('mrp')} disabled={disabled}>
+              <option value="" disabled>
+                Choose report
               </option>
-            ))}
-            {keepCurrent ? <option value={keepCurrent}>{keepCurrent}</option> : null}
-          </select>
-          <Chevron />
-        </div>
+              {prices.map((price) => (
+                <option key={price} value={formatPrice(price)}>
+                  {formatPrice(price)}
+                </option>
+              ))}
+              {keepCurrent ? <option value={keepCurrent}>{keepCurrent}</option> : null}
+            </select>
+            <Chevron />
+          </div>
+        )}
       </label>
 
-      {showClientPrice ? (
-        <label className="form-field">
-          <span className="form-label">Your price (optional)</span>
-          <input
-            className="form-input"
-            type="number"
-            inputMode="numeric"
-            min={CLIENT_PRICE_MIN}
-            max={CLIENT_PRICE_MAX}
-            placeholder={`₹${CLIENT_PRICE_MIN.toLocaleString('en-IN')} to ₹${CLIENT_PRICE_MAX.toLocaleString('en-IN')}`}
-            value={(value.clientPrice ?? '').replace(/[^\d.]/g, '')}
-            onChange={(e) => onChange({ ...value, clientPrice: e.target.value })}
-            disabled={disabled}
-            aria-invalid={clientPriceInvalid}
-          />
-          {clientPriceInvalid ? (
-            <span className="form-field-error">
-              Enter a price between ₹{CLIENT_PRICE_MIN.toLocaleString('en-IN')} and ₹{CLIENT_PRICE_MAX.toLocaleString('en-IN')}
-            </span>
-          ) : null}
-        </label>
+      {canHidePrice ? (
+        <div className="form-field">
+          <span className="form-label">Price on report</span>
+          <label className="form-check">
+            <input
+              type="checkbox"
+              checked={Boolean(value.hidePrice)}
+              onChange={(e) => onChange({ ...value, hidePrice: e.target.checked })}
+              disabled={disabled}
+            />
+            Hide price
+          </label>
+        </div>
       ) : null}
     </div>
   );

@@ -26,7 +26,3 @@ export const environments: Record<AppEnvironment, EnvironmentConfig> = {
     apiTimeoutMs: DEFAULT_TIMEOUT_MS,
   },
 };
-
-export function isAppEnvironment(value: string): value is AppEnvironment {
-  return value === 'development' || value === 'production';
-}

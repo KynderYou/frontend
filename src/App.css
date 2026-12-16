@@ -2850,9 +2850,6 @@ div.mentor-picker-row {
     line-height: 1.2 !important;
   }
 
-  .page-subtitle {
-    max-width: none;
-  }
 }
 
 .mobile-menu-btn {
@@ -3094,6 +3091,14 @@ div.mentor-picker-row {
   appearance: none;
   padding-right: 36px;
   cursor: pointer;
+}
+
+/* Selects rendered without a .form-select-chevron element still get the chevron. */
+.form-select-wrap:not(:has(.form-select-chevron)) > .form-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23adb5bd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 14px;
 }
 
 .form-select-chevron {
@@ -3414,10 +3419,10 @@ div.mentor-picker-row {
 
 .page-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 24px;
+  margin-bottom: 14px;
 }
 
 .page-title-block {
@@ -3436,12 +3441,6 @@ div.mentor-picker-row {
   overflow-wrap: break-word;
   word-break: normal;
   hyphens: none;
-}
-
-.page-subtitle {
-  max-width: 42rem;
-  font-size: 16px !important;
-  line-height: 1.45;
 }
 
 .profile-hero-row {
@@ -3947,16 +3946,12 @@ div.mentor-picker-row {
   }
 
   .page-header {
-    margin-bottom: 18px;
+    margin-bottom: 12px;
   }
 
   .page-title {
     font-size: 24px !important;
     line-height: 1.2 !important;
-  }
-
-  .page-subtitle {
-    font-size: 15px !important;
   }
 
   .dash-card {
@@ -7315,24 +7310,41 @@ div.mentor-picker-row {
   color: var(--text-muted);
 }
 
-.admin-status-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 12px;
-}
-
-.admin-status-field {
-  flex: 0 1 240px;
-  margin: 0;
-  min-width: 180px;
-}
-
 .admin-status-resend {
-  flex: 0 0 auto;
-  height: var(--input-height, 40px);
+  align-self: end;
+  justify-self: start;
+  height: var(--input-height-md, 44px);
   white-space: nowrap;
+}
+
+/* Associate Master: view / upload the member's report. */
+.admin-report-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--input-height-md, 44px);
+}
+
+.admin-report-actions .btn-pill-secondary {
+  height: var(--input-height-md, 44px);
+}
+
+.admin-report-upload {
+  cursor: pointer;
+}
+
+.admin-report-upload input[type='file'] {
+  display: none;
+}
+
+.admin-report-upload.is-busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.admin-report-empty {
+  font-size: 14px;
+  color: var(--text-muted);
 }
 
 .admin-form-span-2 {
@@ -7385,8 +7397,9 @@ div.mentor-picker-row {
 
 /* Authentication */
 .auth-page {
-  min-height: 100vh;
-  min-height: 100dvh;
+  /* Fixed height so a tall form (Register) scrolls here; the app shell above clips overflow. */
+  height: 100vh;
+  height: 100dvh;
   width: 100%;
   display: flex;
   align-items: center;
@@ -7396,6 +7409,11 @@ div.mentor-picker-row {
   background: var(--page-gradient);
   background-color: var(--color-bg-frame, #f4f7fa);
   overflow: auto;
+}
+
+/* Auto margins center the card but never push its top out of reach when it is taller than the page. */
+.auth-page > .auth-card {
+  margin: auto;
 }
 
 .auth-card {
@@ -9391,4 +9409,164 @@ div.mentor-picker-row {
   .wallet-form-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Registration form: two columns so it fits without scrolling. */
+.auth-register-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+/* UID spans both columns with a taller box. */
+.auth-field-wide {
+  grid-column: 1 / -1;
+}
+
+
+
+@media (max-width: 520px) {
+  .auth-register-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Tick boxes in forms: label beside the box, brand-coloured check. */
+.form-check {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--input-height-md, 44px);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-primary, #212529);
+  cursor: pointer;
+  user-select: none;
+}
+
+.form-check input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-primary, #e0247f);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.form-check-span-2 {
+  grid-column: 1 / -1;
+}
+
+/* Inline add/edit bar above a table: fields share one row and line up with the button. */
+.form-toolbar {
+  display: grid;
+  grid-template-columns: minmax(160px, 2fr) minmax(140px, 1.4fr) minmax(160px, 1.6fr) auto;
+  gap: 12px;
+  align-items: end;
+  padding: 16px 20px;
+}
+
+.form-toolbar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.form-toolbar-actions .btn-pill-primary,
+.form-toolbar-actions .btn-pill-secondary {
+  height: var(--input-height-md, 44px);
+  padding: 0 20px;
+}
+
+@media (max-width: 760px) {
+  .form-toolbar {
+    grid-template-columns: 1fr;
+  }
+}
+
+.table-actions {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: center;
+}
+
+.scans-action-btn.is-danger {
+  background: #fff0f0;
+  color: #e03131;
+}
+
+.modal-form-grid {
+  display: grid;
+  gap: 14px;
+}
+
+.admin-address-cell {
+  max-width: 220px;
+  white-space: normal;
+  font-size: 13px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Dialogs that ask for input: no grey message panel behind the fields. */
+.confirm-modal-message:has(.modal-form-grid) {
+  background: transparent;
+  padding: 0;
+  border: none;
+}
+
+/* Registration report picker: a pill like the inputs, file name left, action right. */
+.auth-file-pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 56px;
+  padding: 0 8px 0 16px;
+  border: 1px dashed var(--color-border-strong, #ced4da);
+  border-radius: var(--radius-pill, 9999px);
+  background: var(--color-bg-muted, #f8f9fa);
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--color-text-muted, #868e96);
+}
+
+.auth-file-pick.has-file {
+  border-style: solid;
+  color: var(--color-text-primary, #212529);
+}
+
+.auth-file-pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.auth-file-pick-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auth-file-pick-action {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--color-primary-soft, #fde7f1);
+  color: var(--color-primary, #e0247f);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.admin-inline-file-btn {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 3px 10px;
+  font-size: 11px;
 }

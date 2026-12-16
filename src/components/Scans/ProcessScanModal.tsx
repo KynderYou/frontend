@@ -620,15 +620,33 @@ export function ProcessScanModal({
     </button>
   );
 
+  // Last finger: Done finishes this stage the same way as its footer button.
+  const finishStage = () => {
+    if (mode === 'preprocess') {
+      onAccept?.(buildPayload());
+      onClose();
+    } else if (mode === 'process') {
+      withFlagCheck(() => {
+        onComplete?.(buildPayload());
+        onClose();
+      });
+    } else if (mode === 'review') {
+      withFlagCheck(() => {
+        onConfirmFlag?.(buildPayload());
+        onClose();
+      });
+    }
+  };
+
   const nextFingerButton = (
     <div className="process-scan-next-cell">
       <button
         type="button"
         className="btn-pill-primary process-scan-next-btn"
-        disabled={!canGoNext}
-        onClick={handleNextFinger}
+        disabled={nextFinger ? !canGoNext : !allFingersComplete}
+        onClick={nextFinger ? handleNextFinger : finishStage}
       >
-        {nextFinger ? `Next · ${nextFinger}` : 'Next'}
+        {nextFinger ? `Next · ${nextFinger}` : 'Done'}
       </button>
     </div>
   );

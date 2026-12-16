@@ -2,20 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReportRecord } from './reportTypes';
 import {
   formatInr,
-  higherPackages,
-  isPlusPackage,
+  formatPrice,
   isUploadLimitedType,
-  packageForPlan,
+  priceOf,
   upgradeBilledAmount,
-  upgradeDelta,
-  type ReportPlan,
+  upgradePricesAbove,
 } from './reportPackages';
 
 type UpgradeReportModalProps = {
   open: boolean;
   record: ReportRecord | null;
   onClose: () => void;
-  onConfirm: (record: ReportRecord, targetPlan: ReportPlan) => void;
+  /** targetPrice: ₹2,999, ₹3,999 or ₹4,999, above the current price. */
+  onConfirm: (record: ReportRecord, targetPrice: number) => void;
   /** X reports that need CAS: skip the upgrade with a 5% non-compliance wallet debit. */
   onExempt?: (record: ReportRecord) => void;
   /** Viewer's member type: a Consultant/Life Coach upgrade to a Plus report raises CAS to the mentor. */
@@ -24,13 +23,13 @@ type UpgradeReportModalProps = {
 
 export function UpgradeReportModal({ open, record, onClose, onConfirm, onExempt, memberType = '' }: UpgradeReportModalProps) {
   const cas = Boolean(record?.casUpgradeRequired);
-  const options = useMemo(() => (record ? higherPackages(record.plan) : []), [record]);
-  const [targetPlan, setTargetPlan] = useState<ReportPlan | null>(null);
+  const options = useMemo(() => (record ? upgradePricesAbove(record.details.mrp) : []), [record]);
+  const [targetPrice, setTargetPrice] = useState<number | null>(null);
   const [choice, setChoice] = useState<'upgrade' | 'exempt'>('upgrade');
 
   useEffect(() => {
     if (!open) return;
-    setTargetPlan(options[0]?.id ?? null);
+    setTargetPrice(options[0] ?? null);
     setChoice('upgrade');
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -45,10 +44,9 @@ export function UpgradeReportModal({ open, record, onClose, onConfirm, onExempt,
 
   if (!open || !record) return null;
 
-  const current = packageForPlan(record.plan);
-  const selected = targetPlan ? packageForPlan(targetPlan) : null;
-  const delta = targetPlan ? upgradeDelta(record.plan, targetPlan) : 0;
-  const canConfirm = Boolean(targetPlan && selected && delta > 0);
+  const currentPrice = priceOf(record.details.mrp);
+  const delta = targetPrice ? targetPrice - currentPrice : 0;
+  const canConfirm = Boolean(targetPrice && delta > 0);
   const billingPercent = record.billingPercent;
   const billed = upgradeBilledAmount(delta, billingPercent);
 
@@ -73,8 +71,7 @@ export function UpgradeReportModal({ open, record, onClose, onConfirm, onExempt,
               {cas ? 'X report · upgrade or exempt' : 'Upgrade report type'}
             </h2>
             <p className="modal-subtitle">
-              Scan {record.scanId} · {record.details.name || 'Client'} · currently {current.id} (
-              {current.pages} pages · {current.mrp}).
+              Scan {record.scanId} · {record.details.name || 'Client'} · currently {formatPrice(currentPrice)}
             </p>
           </div>
           <button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>
@@ -103,54 +100,46 @@ export function UpgradeReportModal({ open, record, onClose, onConfirm, onExempt,
           ) : null}
           {cas && choice === 'exempt' ? (
             <p className="modal-subtitle" style={{ margin: 0 }}>
-              {record.casExemptionAmount ?? '5% of MRP'} (5% of {current.mrp}) will be debited from My Wallet as a{' '}
+              {record.casExemptionAmount ?? '5% of MRP'} (5% of {formatPrice(currentPrice)}) will be debited from My Wallet as a{' '}
               <strong>non-compliance debit for this X report</strong>. Download unlocks right away.
             </p>
           ) : options.length === 0 ? (
             <p className="modal-subtitle" style={{ margin: 0 }}>
-              This scan is already on the highest package (GBPB Plus).
+              This report is already on {formatPrice(currentPrice)}, the highest upgrade.
             </p>
           ) : (
             <>
-              <div className="reports-upgrade-options" role="radiogroup" aria-label="Choose package">
-                {options.map((pkg) => {
-                  const pkgDelta = upgradeDelta(record.plan, pkg.id);
-                  const checked = targetPlan === pkg.id;
+              <div className="reports-upgrade-options" role="radiogroup" aria-label="Choose price">
+                {options.map((price) => {
+                  const checked = targetPrice === price;
                   return (
-                    <label key={pkg.id} className={`reports-upgrade-option${checked ? ' is-selected' : ''}`}>
+                    <label key={price} className={`reports-upgrade-option${checked ? ' is-selected' : ''}`}>
                       <input
                         type="radio"
-                        name="upgrade-plan"
-                        value={pkg.id}
+                        name="upgrade-price"
+                        value={price}
                         checked={checked}
-                        onChange={() => setTargetPlan(pkg.id)}
+                        onChange={() => setTargetPrice(price)}
                       />
                       <span className="reports-upgrade-option-copy">
-                        <span className="reports-upgrade-option-title">{pkg.id}</span>
-                        <span className="reports-upgrade-option-meta">
-                          {pkg.pages} pages · {pkg.mrp}
-                        </span>
+                        <span className="reports-upgrade-option-title">{formatPrice(price)}</span>
                       </span>
-                      <span className="reports-upgrade-option-delta">+{formatInr(pkgDelta)}</span>
+                      <span className="reports-upgrade-option-delta">+{formatInr(price - currentPrice)}</span>
                     </label>
                   );
                 })}
               </div>
-              {selected ? (
+              {targetPrice ? (
                 <div className="reports-upgrade-price">
                   <span className="reports-upgrade-price-value">{formatInr(billed)}</span>
                   <span className="reports-upgrade-price-meta">
                     {billingPercent > 0
-                      ? `remaining billing · ${billingPercent}% of ${formatInr(selected.price)} (${formatInr(
-                          upgradeBilledAmount(selected.price, billingPercent),
-                        )}) − ${billingPercent}% of ${formatInr(current.price)} (${formatInr(
-                          upgradeBilledAmount(current.price, billingPercent),
-                        )})`
-                      : `no billing on head office scans · ${selected.pages}-page ${selected.id}`}
+                      ? `remaining billing · ${billingPercent}% of ${formatInr(delta)}`
+                      : 'no billing on this scan'}
                   </span>
                 </div>
               ) : null}
-              {cas || (selected && isUploadLimitedType(memberType) && isPlusPackage(selected.id)) ? (
+              {cas || (targetPrice && isUploadLimitedType(memberType)) ? (
                 <p className="modal-subtitle" style={{ margin: '12px 0 0' }}>
                   CAS is raised to your mentor automatically. Download unlocks once the upgraded report is ready.
                 </p>
@@ -181,12 +170,12 @@ export function UpgradeReportModal({ open, record, onClose, onConfirm, onExempt,
               className="btn-pill-primary"
               disabled={!canConfirm}
               onClick={() => {
-                if (!targetPlan || !canConfirm) return;
-                onConfirm(record, targetPlan);
+                if (!targetPrice || !canConfirm) return;
+                onConfirm(record, targetPrice);
                 onClose();
               }}
             >
-              {cas && selected ? `Confirm upgrade · ${formatInr(billed)}` : `Upgrade to ${selected?.id ?? 'package'}`}
+              {cas && targetPrice ? `Confirm upgrade · ${formatInr(billed)}` : `Upgrade to ${targetPrice ? formatPrice(targetPrice) : 'price'}`}
             </button>
           )}
         </div>

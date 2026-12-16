@@ -23,10 +23,10 @@ import { initials } from '../../utils/initials';
 const theme = colors.light;
 const TEAM_DB_PAGE_SIZE = 15;
 
-const SCOPE_COPY: Record<NetworkScope, { subtitle: string; scansHint: string; billingLabel: string }> = {
-  network: { subtitle: 'How the entire network is performing', scansHint: 'network total', billingLabel: 'Network billing' },
-  team: { subtitle: 'How you and your MLAs & consultants are performing', scansHint: 'team total', billingLabel: 'Team billing' },
-  self: { subtitle: 'How you are performing', scansHint: 'your scans', billingLabel: 'Your billing' },
+const SCOPE_COPY: Record<NetworkScope, { scansHint: string; billingLabel: string }> = {
+  network: { scansHint: 'network total', billingLabel: 'Network billing' },
+  team: { scansHint: 'team total', billingLabel: 'Team billing' },
+  self: { scansHint: 'your scans', billingLabel: 'Your billing' },
 };
 
 type NetworkPerformancePageProps = {
@@ -129,9 +129,6 @@ export function NetworkPerformancePage({ onOpenMobileMenu, onOpenProfile }: Netw
           >
             Network Performance
           </h1>
-          <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            {copy.subtitle} across {selectedYear}
-          </p>
         </div>
         <div className="page-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <label className="mis-year-filter" aria-label="Timeline year">
