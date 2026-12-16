@@ -47,7 +47,3 @@ export function mapTraineeScans(scans: TraineeScanApi[]): TraineeScan[] {
     status: mapScanStatus(scan.status),
   }));
 }
-
-export function traineeCountFor(mentorId: string, trainees: Trainee[]): number {
-  return trainees.filter((trainee) => trainee.mentorId === mentorId).length;
-}

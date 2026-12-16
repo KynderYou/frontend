@@ -54,7 +54,7 @@ export function DeclarationModal({ open, onClose, onAccept }: DeclarationModalPr
             <h2 id="declaration-title" className="modal-title">
               Declaration
             </h2>
-            <p className="modal-subtitle">Read and accept before submitting your zip upload.</p>
+            <p className="modal-subtitle">Read and accept before submitting your scan package.</p>
           </div>
           <button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">

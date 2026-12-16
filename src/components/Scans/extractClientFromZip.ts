@@ -143,25 +143,15 @@ export async function findConsentFormImage<T extends ConsentCandidate>(
 export async function consentInZipForbiddenError(images: ConsentCandidate[]): Promise<string | null> {
   const { image } = await findConsentFormImage(images);
   if (!image) return null;
-  return 'Consent card found in the zip. Upload the consent card separately. The zip should only contain fingerprint scans.';
+  return 'Consent card found in the scan package. Upload the consent card separately. The scan package should only contain fingerprint scans.';
 }
 
 /** Validate a separately uploaded consent image. Returns why it failed, or null when OK. */
+// The only rule is 50 KB–4 MB; content and type are not inspected. Mirrors backend validate_standalone_consent.
 export async function validateConsentFile(file: File): Promise<string | null> {
-  const lower = file.name.toLowerCase();
-  if (!/\.(jpe?g|png|webp)$/i.test(lower) && !/^image\/(jpeg|png|webp)$/.test(file.type)) {
-    return 'Consent card must be a JPEG, PNG or WebP image';
-  }
-  const url = URL.createObjectURL(file);
-  try {
-    const stats = await analyzeImage(url);
-    if (!stats) return 'Could not read this consent card image';
-    const reason = consentPageRejection(stats, file.size);
-    if (!reason) return null;
-    return `Consent form not accepted: ${reason}. Upload a clear full-page scan of the Midna Family Consent Form.`;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  if (file.size < 50 * 1024) return 'Consent card must be at least 50 KB';
+  if (file.size > 4 * 1024 * 1024) return 'Consent card must be 4 MB or smaller';
+  return null;
 }
 
 export type ZipExtractResult = {
@@ -327,6 +317,20 @@ async function extractImagesFromZip(zip: JSZip, paths: string[]): Promise<ScanZi
  */
 export function parseMidnaDataXml(text: string): ExtractedClientData {
   const result = { ...emptyClient };
+
+  // Newer scanners write a .NET DataSet: <ClientMaster><ClientName>\u2026</ClientName><Gender>\u2026</Gender>\u2026
+  const tag = (name: string) => text.match(new RegExp(`<${name}>([^<]*)</${name}>`, 'i'))?.[1].trim() ?? '';
+  const clientName = tag('ClientName');
+  if (clientName) {
+    const occupation = tag('Occupation');
+    result.name = clientName;
+    result.gender = normalizeGender(tag('Gender'));
+    result.age = tag('DOB') ? ageFromDob(tag('DOB')) : '';
+    result.phone = tag('ContactNumber');
+    result.category = occupation;
+    result.clientType = occupation ? categoryToClientType(occupation) : '';
+    return result;
+  }
 
   let plain = text.replace(/^\uFEFF/, '').replace(/\0/g, '');
   plain = plain.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();

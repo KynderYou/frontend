@@ -1,14 +1,24 @@
 import { useState } from 'react';
 import { ApiError, activateLogin, login, resendVerification } from '../../api';
 import type { LoginGate, LoginResponse, Member } from '../../api';
-import logo from '../../assets/midna-logo.png';
+import { BrandLogos } from '../common/BrandLogos';
+import { RegisterForm } from './RegisterForm';
+import { ForgotPasswordForm, ResetPasswordForm } from './PasswordResetForms';
 import { parseLoginGateDetail } from '../../utils/loginGates';
 
 type AuthPageProps = {
   onAuthenticated: (member: Member, gates?: LoginGate[]) => void;
+  /** Why the last session ended (e.g. signed in on another device), shown above the form. */
+  signedOutMessage?: string;
 };
 
-export function AuthPage({ onAuthenticated }: AuthPageProps) {
+/** Read once at load, before the app rewrites the hash: `#/reset-password?token=…` from the reset email. */
+const resetTokenFromLink = (() => {
+  const [path, query = ''] = window.location.hash.replace(/^#\/?/, '').split('?');
+  return path === 'reset-password' ? new URLSearchParams(query).get('token') : null;
+})();
+
+export function AuthPage({ onAuthenticated, signedOutMessage = '' }: AuthPageProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -19,6 +29,8 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
   const [activateAmount, setActivateAmount] = useState(499);
   const [resendMessage, setResendMessage] = useState('');
   const [resending, setResending] = useState(false);
+  const [mode, setMode] = useState<'signin' | 'register' | 'forgot' | 'reset'>(resetTokenFromLink ? 'reset' : 'signin');
+  const [notice, setNotice] = useState('');
 
   const finishLogin = (result: LoginResponse) => {
     onAuthenticated(result.member, result.gates ?? []);
@@ -30,8 +42,8 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
     const email = String(data.get('email') ?? '').trim();
     const password = String(data.get('password') ?? '');
 
-    if (!email || !password) {
-      setError('Enter email and password.');
+    if (!email) {
+      setError('Enter your member email.');
       return;
     }
 
@@ -104,16 +116,42 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
     }
   };
 
+  if (mode !== 'signin') {
+    return (
+      <main className="auth-page">
+        <section className="auth-card auth-card--compact" aria-label={mode === 'register' ? 'Register' : 'Reset password'}>
+          <div className="auth-form-panel">
+            <BrandLogos className="auth-logo" height={52} />
+            {mode === 'register' ? <RegisterForm onBack={() => setMode('signin')} /> : null}
+            {mode === 'forgot' ? <ForgotPasswordForm onBack={() => setMode('signin')} /> : null}
+            {mode === 'reset' && resetTokenFromLink ? (
+              <ResetPasswordForm
+                token={resetTokenFromLink}
+                onBack={() => {
+                  window.location.hash = '#/';
+                  setMode('signin');
+                }}
+                onDone={(message) => {
+                  window.location.hash = '#/';
+                  setNotice(message);
+                  setMode('signin');
+                }}
+              />
+            ) : null}
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="auth-page">
       <section className="auth-card auth-card--compact" aria-label="Member sign in">
         <div className="auth-form-panel">
-          <img className="auth-logo" src={logo} alt="Midna" />
+          <BrandLogos className="auth-logo" height={52} />
 
           <div className="auth-heading">
-            <span className="auth-eyebrow">Member portal</span>
             <h1>Member sign in</h1>
-            <p>Sign in with your Midna member email.</p>
           </div>
 
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
@@ -128,7 +166,7 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
                   name="email"
                   type="email"
                   autoComplete="email"
-                  placeholder="name@midna.com"
+                  placeholder="you@example.com"
                   disabled={loading}
                 />
               </div>
@@ -173,10 +211,17 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
                 <input name="remember" type="checkbox" />
                 <span>Remember me</span>
               </label>
-              <button type="button" className="auth-text-button">
-                Need help?
+              <button type="button" className="auth-text-button" onClick={() => setMode('forgot')}>
+                Forgot password?
               </button>
             </div>
+
+            {notice ? <p className="auth-status-copy auth-notice">{notice}</p> : null}
+            {!notice && !error && signedOutMessage ? (
+              <p className="auth-error" role="status">
+                {signedOutMessage}
+              </p>
+            ) : null}
 
             {error && (
               <p className="auth-error" role="alert">
@@ -222,6 +267,13 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
                 </svg>
               </button>
             ) : null}
+
+            <p className="auth-register-prompt">
+              New here?{' '}
+              <button type="button" className="auth-text-button" onClick={() => setMode('register')}>
+                Register now
+              </button>
+            </p>
           </form>
         </div>
       </section>

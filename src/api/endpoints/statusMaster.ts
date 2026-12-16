@@ -6,11 +6,6 @@ export async function getStatusMaster(signal?: AbortSignal): Promise<StatusMaste
   return apiClient<StatusMasterList>('/api/status-master', { signal });
 }
 
-/** GET /api/status-master/statuses — active statuses for dropdowns */
-export async function getStatusTiers(signal?: AbortSignal): Promise<StatusMaster[]> {
-  return apiClient<StatusMaster[]>('/api/status-master/statuses', { signal });
-}
-
 /** POST /api/status-master */
 export async function createStatusMaster(body: StatusMasterInput): Promise<StatusMaster> {
   return apiClient<StatusMaster>('/api/status-master', { method: 'POST', body });

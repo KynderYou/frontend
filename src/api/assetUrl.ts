@@ -1,13 +1,8 @@
 import { buildUrl as resolveUrl } from './client';
-import { getToken } from './token';
 
 /** Fetch a protected file and return a temporary object URL for display. */
 export async function fetchAuthenticatedAsset(pathOrUrl: string, signal?: AbortSignal): Promise<string> {
-  const token = getToken();
-  const response = await fetch(resolveUrl(pathOrUrl), {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    signal,
-  });
+  const response = await fetch(resolveUrl(pathOrUrl), { credentials: 'include', signal });
 
   if (!response.ok) {
     throw new Error('Unable to load file');

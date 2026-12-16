@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApiError, verifyEmail } from '../../api';
-import logo from '../../assets/midna-logo.png';
+import { BrandLogos } from '../common/BrandLogos';
 
 type VerifyEmailPageProps = {
   token: string | null;
@@ -82,7 +82,7 @@ export function VerifyEmailPage({ token, onGoToSignIn }: VerifyEmailPageProps) {
     <main className="auth-page">
       <section className="auth-card auth-card--compact" aria-label="Verify email">
         <div className="auth-form-panel auth-verify-panel">
-          <img className="auth-logo" src={logo} alt="Midna Global" />
+          <BrandLogos className="auth-logo" height={52} />
 
           <div className="auth-heading">
             <span className="auth-eyebrow">Member portal</span>

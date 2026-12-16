@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { updateMyProfile, uploadCertification } from '../../api';
+import { isAdminRole } from '../../utils/roles';
 import type { MemberProfile } from '../../api';
 import { colors, radius, shadow, spacing } from '../../styles/theme';
 
@@ -24,6 +25,7 @@ type FormState = {
   mailId: string;
   nurturingServices: string;
   availability: string;
+  gpayDetails: string;
 };
 
 const availabilityOptions = ['Full Time', 'Part Time', 'Free Time'] as const;
@@ -38,9 +40,9 @@ const stateOptions = [
   'Delhi',
 ];
 
-type FieldKey = keyof Omit<FormState, 'nurturingServices'>;
+type FieldKey = keyof Omit<FormState, 'nurturingServices' | 'gpayDetails'>;
 
-const textFields: { key: FieldKey; label: string; type?: string }[] = [
+const textFields: { key: FieldKey; label: string; type?: string; readOnly?: boolean }[] = [
   { key: 'name', label: 'Name' },
   { key: 'mobileAccounts', label: 'Mobile (for accounts)', type: 'tel' },
   { key: 'mobileCounselling', label: 'Mobile (for counselling)', type: 'tel' },
@@ -48,7 +50,8 @@ const textFields: { key: FieldKey; label: string; type?: string }[] = [
   { key: 'pincode', label: 'Pincode' },
   { key: 'address', label: 'Address' },
   { key: 'uid', label: 'UID' },
-  { key: 'mailId', label: 'Mail ID', type: 'email' },
+  // The login email is fixed (password resets go there); shown for reference only.
+  { key: 'mailId', label: 'Login email', type: 'email', readOnly: true },
 ];
 
 function profileToForm(profile: MemberProfile): FormState {
@@ -64,6 +67,7 @@ function profileToForm(profile: MemberProfile): FormState {
     mailId: profile.mail_id,
     nurturingServices: profile.services,
     availability: profile.availability,
+    gpayDetails: profile.gpay_details ?? '',
   };
 }
 
@@ -152,6 +156,7 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
         uid: form.uid,
         services: form.nurturingServices,
         availability: form.availability,
+        ...(isAdminRole(profile.role) ? { gpay_details: form.gpayDetails } : {}),
       });
       if (certFile) {
         await uploadCertification(certFile);
@@ -202,6 +207,9 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
                     className="form-input"
                     value={form[field.key]}
                     onChange={update(field.key)}
+                    readOnly={field.readOnly}
+                    disabled={field.readOnly}
+                    title={field.readOnly ? "The login email can't be changed" : undefined}
                   />
                 </label>
               ))}
@@ -254,6 +262,19 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
                 </select>
               </div>
             </label>
+
+            {isAdminRole(profile.role) ? (
+              <label className="form-field">
+                <span className="form-label">GPay details (shown to your members in Top up)</span>
+                <textarea
+                  className="form-input form-textarea"
+                  rows={3}
+                  placeholder={'GPay number / UPI ID, account name'}
+                  value={form.gpayDetails}
+                  onChange={update('gpayDetails')}
+                />
+              </label>
+            ) : null}
 
             <div className="form-field" style={{ marginTop: 18 }}>
               <span className="form-label">Certification</span>

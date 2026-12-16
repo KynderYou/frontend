@@ -184,9 +184,9 @@ export function RightsMasterModal({ open, initial, busy, onClose, onSave }: Righ
               </select>
             </label>
             <div className="form-field">
-              <span className="form-label">NAT Discount</span>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <label className="admin-form-checkbox" style={{ margin: 0 }}>
+              <span className="form-label">NAT Bonus</span>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                <label className="form-check">
                   <input
                     type="checkbox"
                     checked={natNa}
@@ -196,7 +196,7 @@ export function RightsMasterModal({ open, initial, busy, onClose, onSave }: Righ
                       else update('nat_discount', form.nat_discount ?? 0);
                     }}
                   />
-                  <span>N.A</span>
+                  N.A
                 </label>
                 <input
                   className="form-input"
@@ -204,18 +204,17 @@ export function RightsMasterModal({ open, initial, busy, onClose, onSave }: Righ
                   min={0}
                   max={100}
                   disabled={natNa}
-                  value={form.nat_discount ?? 0}
+                  value={natNa ? '' : (form.nat_discount ?? 0)}
+                  placeholder="—"
                   onChange={(e) => update('nat_discount', Number(e.target.value) || 0)}
                   style={{ flex: 1 }}
                 />
-                <span>%</span>
+                <span style={{ fontWeight: 600, color: 'var(--color-text-muted, #868e96)' }}>%</span>
               </div>
             </div>
-            <label className="form-field admin-form-checkbox">
+            <label className="form-check form-check-span-2">
               <input type="checkbox" checked={form.active} onChange={(e) => update('active', e.target.checked)} />
-              <span className="form-label" style={{ margin: 0 }}>
-                Active (shown in member subscription lists)
-              </span>
+              Active (shown in member subscription lists)
             </label>
           </div>
 

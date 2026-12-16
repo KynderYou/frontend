@@ -1,13 +1,8 @@
 import { apiClient } from '../client';
-import { isDemoToken } from '../demoAuth';
-import { getToken } from '../token';
 import type { ReportRecordApi } from '../types';
 
 /** GET /api/reports/me */
 export async function getMyReports(signal?: AbortSignal): Promise<ReportRecordApi[]> {
-  if (isDemoToken(getToken())) {
-    return [];
-  }
   return apiClient<ReportRecordApi[]>('/api/reports/me', { signal });
 }
 
@@ -15,9 +10,6 @@ export async function getMyReports(signal?: AbortSignal): Promise<ReportRecordAp
 export async function authorizeReportDownload(
   scanId: number,
 ): Promise<{ allowed: boolean; mode: string }> {
-  if (isDemoToken(getToken())) {
-    return { allowed: true, mode: 'preview' };
-  }
   return apiClient<{ allowed: boolean; mode: string }>(`/api/reports/${scanId}/download`, {
     method: 'POST',
   });
@@ -25,9 +17,6 @@ export async function authorizeReportDownload(
 
 /** POST /api/reports/{id}/upgrade */
 export async function upgradeReport(scanId: number, targetPlan: string): Promise<ReportRecordApi> {
-  if (isDemoToken(getToken())) {
-    throw new Error('Upgrade not available in demo mode');
-  }
   return apiClient<ReportRecordApi>(`/api/reports/${scanId}/upgrade`, {
     method: 'POST',
     body: { target_plan: targetPlan },
@@ -46,8 +35,5 @@ export async function exemptReport(scanId: number): Promise<ReportRecordApi> {
 
 /** DELETE /api/reports/{id} */
 export async function deleteReport(scanId: number): Promise<{ message: string }> {
-  if (isDemoToken(getToken())) {
-    return { message: `Report ${scanId} deleted.` };
-  }
   return apiClient<{ message: string }>(`/api/reports/${scanId}`, { method: 'DELETE' });
 }

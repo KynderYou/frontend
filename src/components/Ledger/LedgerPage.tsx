@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { addCompanyEntry, addCompanyFunds, ApiError, getMyLedger, submitLedgerTopUp } from '../../api';
+import { addCompanyEntry, addCompanyFunds, ApiError, creditFunds, getMyLedger, setOpeningBalance, submitLedgerTopUp } from '../../api';
 import type { LedgerEntryRow } from '../../api';
 import type { CompanyLedgerEntryApi } from '../../api/types';
 import { colors, metricColors, radius, spacing, typography, type MetricColor } from '../../styles/theme';
@@ -10,8 +10,10 @@ import { useClientPagination } from '../../hooks/useClientPagination';
 import { NotificationButton } from '../Layout/NotificationButton';
 import { ProfileAvatarButton } from '../Layout/ProfileAvatarButton';
 import { TopUpModal } from './TopUpModal';
+import { ConfirmModal } from '../common/ConfirmModal';
 import { AddCompanyEntryModal } from './AddCompanyEntryModal';
 import { AddFundsModal } from './AddFundsModal';
+import { CreditFundsModal, type CreditDestination } from './CreditFundsModal';
 import { LedgerPeriodFilter } from './LedgerPeriodFilter';
 import { LedgerPeopleFilter } from './LedgerPeopleFilter';
 import {
@@ -22,7 +24,7 @@ import {
   type LedgerPeriod,
   type LedgerRange,
 } from './ledgerPeriod';
-import { SkeletonLedgerBody, SkeletonSubtitle } from '../common/Skeleton';
+import { SkeletonLedgerBody } from '../common/Skeleton';
 import { useCurrentMember } from '../Auth/MemberContext';
 import { isAdminRole } from '../../utils/roles';
 
@@ -176,6 +178,10 @@ const SECTORS: Record<string, CompanySector> = {
   report_debit: { ...COMPANY_SECTORS.report_billing, tone: 'green', greenDebit: true },
   cab_credit: COMPANY_SECTORS.cab_payout,
   wallet_transfer: { ...COMPANY_SECTORS.funds, label: 'From My Wallet', fallbackDetail: 'Moved in from My Wallet' },
+  fund_credit: { ...COMPANY_SECTORS.funds, label: 'Fund credit' },
+  fund_payout: { ...COMPANY_SECTORS.manual_expense, label: 'Fund credit' },
+  fund_received: { ...COMPANY_SECTORS.funds, label: 'Fund credit' },
+  wallet_funding: { ...COMPANY_SECTORS.manual_expense, label: 'Wallet credit' },
   receipt: COMPANY_SECTORS.manual_receipt,
   billing: { ...COMPANY_SECTORS.manual_expense, label: 'Billing' },
   debit: { ...COMPANY_SECTORS.manual_expense, label: 'Billing' },
@@ -316,6 +322,9 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
   const [topUpSubmitting, setTopUpSubmitting] = useState(false);
   const [data, setData] = useState<Awaited<ReturnType<typeof getMyLedger>> | null>(null);
   const [fundsOpen, setFundsOpen] = useState(false);
+  const [creditOpen, setCreditOpen] = useState(false);
+  const [creditSubmitting, setCreditSubmitting] = useState(false);
+  const [creditError, setCreditError] = useState('');
   const [fundsSubmitting, setFundsSubmitting] = useState(false);
   const [fundsError, setFundsError] = useState('');
   const [entryOpen, setEntryOpen] = useState(false);
@@ -422,6 +431,31 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
     }
   };
 
+  const [openingOpen, setOpeningOpen] = useState(false);
+  const [openingAmount, setOpeningAmount] = useState('');
+  const [openingBusy, setOpeningBusy] = useState(false);
+
+  const handleOpeningBalance = async () => {
+    const memberId = data?.viewing_member_id;
+    const amount = Number(openingAmount.replace(/[₹,\s]/g, ''));
+    if (!memberId || !openingAmount.trim() || !Number.isFinite(amount)) {
+      showError('Enter an amount, e.g. 2500 or -500 for dues.');
+      return;
+    }
+    setOpeningBusy(true);
+    try {
+      await setOpeningBalance(memberId, amount);
+      setReloadKey((key) => key + 1);
+      setOpeningOpen(false);
+      showSuccess(`${viewingName} now starts at ₹${amount.toLocaleString('en-IN')}.`);
+    } catch (err) {
+      const detail = err instanceof ApiError ? (err.body as { detail?: unknown } | null)?.detail : null;
+      showError(typeof detail === 'string' ? detail : 'Could not save the opening balance.');
+    } finally {
+      setOpeningBusy(false);
+    }
+  };
+
   const handleAddFunds = async (amount: string) => {
     setFundsSubmitting(true);
     setFundsError('');
@@ -437,6 +471,25 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
       showError(message);
     } finally {
       setFundsSubmitting(false);
+    }
+  };
+
+  const handleCreditFunds = async (memberId: number, amount: string, note: string, destination: CreditDestination) => {
+    setCreditSubmitting(true);
+    setCreditError('');
+    try {
+      await creditFunds(memberId, amount, note, destination);
+      setReloadKey((key) => key + 1);
+      setCreditOpen(false);
+      const name = people.find((person) => person.id === memberId)?.name ?? 'Member';
+      showSuccess(`Credited ${name}'s ${destination} · debited from your ledger`);
+    } catch (err) {
+      const detail = err instanceof ApiError ? (err.body as { detail?: unknown } | null)?.detail : null;
+      const message = typeof detail === 'string' ? detail : 'Could not credit funds. Please try again.';
+      setCreditError(message);
+      showError(message);
+    } finally {
+      setCreditSubmitting(false);
     }
   };
 
@@ -480,20 +533,8 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
             }}
           >
             {isAdminRole(member?.role) ? 'Ledger' : 'My Ledger'}
+            {viewingName ? ` · ${viewingName}` : ''}
           </h1>
-          <p className="page-subtitle" style={{ margin: '8px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            {initialLoading ? (
-              <SkeletonSubtitle />
-            ) : viewingName ? (
-              `Viewing ${viewingName}'s ledger${data?.viewing_role ? ` · ${data.viewing_role}` : ''}.`
-            ) : combinedView ? (
-              'Every admin ledger combined · receipts and billing across all members.'
-            ) : companyWide ? (
-              'Report billing is your receipt · member top-ups and CAS payouts are your billing.'
-            ) : (
-              'Every credit is a receipt and every debit is billing.'
-            )}
-          </p>
         </div>
 
         <div className="page-header-actions">
@@ -543,6 +584,19 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
               Top up now
             </button>
           ) : null}
+          {superAdmin && viewingName ? (
+            <button
+              type="button"
+              className="btn-pill-secondary"
+              onClick={() => {
+                setOpeningAmount(String(data?.available_balance ?? ''));
+                setOpeningOpen(true);
+              }}
+              style={{ height: 44, padding: '0 20px', flexShrink: 0 }}
+            >
+              Opening balance (1 Jan)
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -561,23 +615,36 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
                 : 'Report billing adds to this balance · member top-ups, CAS payouts and expenses come out of it.'}
             </div>
           </div>
-          {superAdmin ? null : (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flexShrink: 0 }}>
             <button
               type="button"
-              className="btn-pill-primary"
+              className="btn-pill-secondary"
               onClick={() => {
-                setFundsError('');
-                setFundsOpen(true);
+                setCreditError('');
+                setCreditOpen(true);
               }}
-              style={{ height: 44, padding: '0 20px', flexShrink: 0 }}
+              style={{ height: 44, padding: '0 20px' }}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                <path d="M12 5v14" />
-                <path d="M5 12h14" />
-              </svg>
-              Add funds
+              Credit funds
             </button>
-          )}
+            {superAdmin ? null : (
+              <button
+                type="button"
+                className="btn-pill-primary"
+                onClick={() => {
+                  setFundsError('');
+                  setFundsOpen(true);
+                }}
+                style={{ height: 44, padding: '0 20px' }}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                  <path d="M12 5v14" />
+                  <path d="M5 12h14" />
+                </svg>
+                Add funds
+              </button>
+            )}
+          </div>
         </div>
       ) : null}
 
@@ -772,12 +839,39 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
         </>
       )}
 
+      <ConfirmModal
+        open={openingOpen}
+        title="Opening balance (1 Jan)"
+        subtitle={viewingName ? `${viewingName} · now ${data?.available_balance_display ?? '₹0'}` : undefined}
+        confirmLabel="Save balance"
+        busy={openingBusy}
+        onClose={() => setOpeningOpen(false)}
+        onConfirm={() => void handleOpeningBalance()}
+      >
+        <div className="modal-form-grid">
+          <label className="form-field">
+            <span className="form-label">New balance (₹)</span>
+            <input
+              className="form-input"
+              inputMode="decimal"
+              value={openingAmount}
+              onChange={(e) => setOpeningAmount(e.target.value)}
+              placeholder="e.g. 2500, or -500 for dues"
+              autoFocus
+            />
+          </label>
+          <span style={{ fontSize: 13, color: theme['text-muted'] }}>
+            A "Balance adjusted" entry is added so the ledger starts from this amount. Earlier entries stay.
+          </span>
+        </div>
+      </ConfirmModal>
       <TopUpModal
         open={topUpOpen}
         onClose={() => setTopUpOpen(false)}
         onSubmit={handleTopUp}
         submitting={topUpSubmitting}
         error={topUpError}
+        gpayDetails={data?.gpay_details ?? ''}
       />
       <AddCompanyEntryModal
         key={entryOpen ? `open-${entryKind}` : 'closed'}
@@ -787,6 +881,15 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
         onSubmit={handleAddEntry}
         submitting={entrySubmitting}
         error={entryError}
+      />
+      <CreditFundsModal
+        key={creditOpen ? 'credit-open' : 'credit-closed'}
+        open={creditOpen}
+        people={people}
+        onClose={() => setCreditOpen(false)}
+        onSubmit={handleCreditFunds}
+        submitting={creditSubmitting}
+        error={creditError}
       />
       <AddFundsModal
         key={fundsOpen ? 'open' : 'closed'}

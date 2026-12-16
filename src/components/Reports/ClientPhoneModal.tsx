@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReportRecord } from './reportTypes';
+import { whatsappUrl } from '../../utils/whatsapp';
 
 type ClientPhoneModalProps = {
   record: ReportRecord | null;
@@ -74,6 +75,11 @@ export function ClientPhoneModal({ record, onClose, onSave }: ClientPhoneModalPr
               }}
             />
           </label>
+          {valid ? (
+            <a href={whatsappUrl(phone)} target="_blank" rel="noreferrer" className="auth-text-button" style={{ display: 'inline-block', marginTop: 8 }}>
+              Check this number on WhatsApp
+            </a>
+          ) : null}
         </div>
         <div className="modal-footer">
           <button type="button" className="btn-pill-secondary" onClick={onClose} disabled={saving}>

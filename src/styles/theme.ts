@@ -252,15 +252,6 @@ export const layoutTokens = {
   homeLowerCardHeight: '480px',
 } as const;
 
-/** White surface cards used across the dashboard grid */
-export const cardTokens = {
-  padding: spacing[6],
-  radius: radius.lg,
-  border: '1px solid',
-  background: 'bg-surface' as const,
-  shadow: 'card' as const,
-} as const;
-
 /**
  * Sidebar = light, slim icon nav rail. Slightly lifted off the cool-grey
  * canvas without full white contrast.
@@ -451,8 +442,6 @@ export const noticeAuthorTokens = {
 } as const;
 
 export type MetricColor = keyof typeof metricColors;
-
-export const getTheme = (mode: ThemeMode = 'light') => colors[mode];
 
 /**
  * Generate CSS custom properties for the given theme mode.

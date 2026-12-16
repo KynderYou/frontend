@@ -2,6 +2,8 @@ import type { AdminMemberApi } from '../../api/types';
 import { colors } from '../../styles/theme';
 import { TrashButton } from '../common/TrashButton';
 import { useCurrentMember } from '../Auth/MemberContext';
+import { registrationReportPath } from '../../api';
+import { ProtectedFileButton } from '../common/ProtectedFileButton';
 import { isSuperAdminRole } from '../../utils/roles';
 
 const theme = colors.light;
@@ -30,17 +32,12 @@ export function AdminMembersTable({
   onEdit,
   onDelete,
 }: AdminMembersTableProps) {
-  const canEdit = isSuperAdminRole(useCurrentMember()?.role);
+  const viewerIsSuperAdmin = isSuperAdminRole(useCurrentMember()?.role);
   return (
     <div className="dash-card scans-table-card" style={{ width: '100%' }}>
       <div className="scans-card-head">
         <div>
-          <h2 className="scans-card-title">All accounts</h2>
-          <p className="scans-card-sub">
-            {canEdit
-              ? 'Edit admin fields · enable or disable sign-in from the edit modal'
-              : 'View every associate · only Super Admin can edit'}
-          </p>
+          <h2 className="scans-card-title">{viewerIsSuperAdmin ? 'All Accounts' : 'Your network'}</h2>
         </div>
         <span className="scans-card-meta">{totalCount}</span>
       </div>
@@ -57,6 +54,7 @@ export function AdminMembersTable({
               <th>Subscription</th>
               <th>Mentor</th>
               <th>Billing</th>
+              <th>Address</th>
               <th>Created</th>
               <th className="col-center">Status</th>
               <th className="col-center">Admin</th>
@@ -71,6 +69,18 @@ export function AdminMembersTable({
                   <td data-label="Name">
                     <span className="scans-table-file-static">{member.name}</span>
                     <span className="scans-table-meta">{member.phone}</span>
+                    {member.registration_report_id ? (
+                      <ProtectedFileButton
+                        path={registrationReportPath(member.registration_report_id)}
+                        label={member.uid ? `UID ${member.uid}` : 'Registration report'}
+                        className="scans-action-btn admin-inline-file-btn"
+                      />
+                    ) : null}
+                    {member.report_name ? (
+                      <span className="scans-table-meta" title="Name in report">
+                        Report: {member.report_name}
+                      </span>
+                    ) : null}
                   </td>
                   <td data-label="Email">{member.email}</td>
                   <td data-label="Role">{member.role}</td>
@@ -78,7 +88,19 @@ export function AdminMembersTable({
                   <td data-label="Subscription">{member.mas_type || '-'}</td>
                   <td data-label="Mentor">{member.mentored_by || '-'}</td>
                   <td data-label="Billing">{member.billing || '-'}</td>
-                  <td data-label="Created">{member.created_at}</td>
+                  <td data-label="Address">
+                    <span className="admin-address-cell" title={member.address || undefined}>
+                      {member.address || '-'}
+                    </span>
+                  </td>
+                  <td data-label="Created">
+                    {member.created_at}
+                    {member.last_modified_by ? (
+                      <span className="scans-table-meta" title={member.last_modified_at || undefined}>
+                        Modified by {member.last_modified_by}
+                      </span>
+                    ) : null}
+                  </td>
                   <td data-label="Status">
                     <span className="scans-status-chip" style={statusStyles(member.status)}>
                       {member.status}
@@ -86,7 +108,7 @@ export function AdminMembersTable({
                   </td>
                   <td data-label="Admin">
                     <button type="button" className="scans-action-btn" onClick={() => onEdit(member)}>
-                      {canEdit ? 'Edit' : 'View'}
+                      {viewerIsSuperAdmin || !isSuperAdminRole(member.role) ? 'Edit' : 'View'}
                     </button>
                   </td>
                   <td data-label="Delete">
@@ -101,7 +123,6 @@ export function AdminMembersTable({
         {rows.length === 0 && (
           <div className="reports-empty">
             <p className="reports-empty-title">No accounts yet</p>
-            <p className="reports-empty-sub">Create the first member account above.</p>
           </div>
         )}
       </div>

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ApiError, debitCas, getCasRequests } from '../../api';
+import { ApiError, debitCas, getCasRequests, replyCas } from '../../api';
 import type { CasRowApi } from '../../api/types';
 import { colors, radius, spacing, typography } from '../../styles/theme';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { EmptyState } from '../common/EmptyState';
 import { ProtectedAudio } from '../common/ProtectedAudio';
+import { CabRequestModal, MENTOR_MAX_SECONDS } from '../Reports/CabRequestModal';
 import { SkeletonCabPage } from '../common/Skeleton';
 import { TablePager } from '../common/TablePager';
 import { useToast } from '../common/ToastProvider';
@@ -49,6 +50,7 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
   const [query, setQuery] = useState('');
   const [debitRow, setDebitRow] = useState<CasRowApi | null>(null);
   const [busy, setBusy] = useState(false);
+  const [replyRow, setReplyRow] = useState<CasRowApi | null>(null);
 
   const loadState = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -117,11 +119,6 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
         >
           MIS · CAS
         </h1>
-        <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-          {canDebit
-            ? 'X reports your mentees requested CAS for. Share your inputs personally, then debit head office (5% GBP Adult · 10% GBP Basic · 20% Plus of MRP).'
-            : 'Open CAS requests. The mentor debits head office once they have shared their inputs.'}
-        </p>
       </div>
       <div className="page-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <button type="button" className="btn-icon mobile-menu-btn" aria-label="Open menu" onClick={onOpenMobileMenu}>
@@ -155,6 +152,18 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
       </section>
     );
   }
+
+  const sendReply = async (target: { row: CasRowApi }, audio: Blob, filename: string, seconds: number) => {
+    try {
+      const state = await replyCas(target.row.scan_id, audio, filename, seconds);
+      setRows(state.rows);
+      showSuccess(`Reply sent for scan ${target.row.scan_code}.`);
+      return true;
+    } catch (err) {
+      showError(errorDetail(err, 'Could not send the reply. Please try again.'));
+      return false;
+    }
+  };
 
   return (
     <section className="page-section trainees-page mis-cab-page">
@@ -220,13 +229,14 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
                   <th>Gender</th>
                   <th>Report details</th>
                   <th>CAS Audio (mentees)</th>
+                  <th>Mentor reply</th>
                   <th className="col-center">Debit</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.length === 0 ? (
                   <tr className="mis-data-empty">
-                    <td colSpan={7}>No CAS requests match your search.</td>
+                    <td colSpan={8}>No CAS requests match your search.</td>
                   </tr>
                 ) : (
                   pagination.pageItems.map((row, index) => (
@@ -256,6 +266,25 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
                           <span className="mis-cab-meta">No voice note</span>
                         )}
                       </td>
+                      <td data-label="Mentor reply">
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+                          {row.mentor_audio_url ? (
+                            <ProtectedAudio path={row.mentor_audio_url} className="mis-cab-audio" />
+                          ) : canDebit ? null : (
+                            <span className="mis-cab-meta">Awaiting mentor</span>
+                          )}
+                          {canDebit ? (
+                            <button
+                              type="button"
+                              className="scans-action-btn"
+                              disabled={busy}
+                              onClick={() => setReplyRow(row)}
+                            >
+                              {row.mentor_audio_url ? 'Re-record reply' : 'Record reply'}
+                            </button>
+                          ) : null}
+                        </div>
+                      </td>
                       <td data-label="Debit" className="col-center">
                         {canDebit ? (
                           <button
@@ -266,6 +295,8 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
                           >
                             Debit {row.debit_amount}
                           </button>
+                        ) : row.debited ? (
+                          <span className="mis-cab-meta">Completed</span>
                         ) : (
                           <span className="mis-cab-meta">{row.debit_amount} · awaiting mentor</span>
                         )}
@@ -285,6 +316,16 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
           />
         </div>
       )}
+
+      <CabRequestModal
+        record={replyRow ? { scanId: replyRow.scan_code, details: { name: replyRow.name }, row: replyRow } : null}
+        onClose={() => setReplyRow(null)}
+        onSend={sendReply}
+        maxSeconds={MENTOR_MAX_SECONDS}
+        title="Reply to CAS"
+        hint="Record your inputs for the mentee (not more than 10 mins)."
+        sendLabel="Send reply"
+      />
 
       <ConfirmModal
         open={debitRow != null}

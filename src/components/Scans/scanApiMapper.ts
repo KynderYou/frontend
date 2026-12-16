@@ -20,9 +20,12 @@ export function mlaScanToRecord(scan: MlaScan): ScanRecord {
       gender: scan.details.gender,
       mrp: scan.details.mrp,
       clientPrice: scan.details.client_price ?? '',
+      referrerId: scan.details.referrer_id ?? null,
+      hidePrice: Boolean(scan.details.hide_price),
     },
     detailsSaved: scan.details_saved,
     exported: scan.exported,
+    printsDownloaded: Boolean(scan.prints_downloaded),
     images: scan.images.map((image) => ({
       name: image.name,
       url: image.url,
@@ -42,6 +45,8 @@ export function detailsToUpdatePayload(details: ScanDetails) {
     referred_by: details.referredBy,
     mrp: details.mrp,
     client_price: details.clientPrice ?? '',
+    referrer_id: details.referrerId ?? null,
+    hide_price: Boolean(details.hidePrice),
   };
 }
 

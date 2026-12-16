@@ -6,16 +6,6 @@ import type {
 
 export type MemberRole = 'Super Admin' | 'Admin' | 'Mentor' | 'MLA' | 'Consultant';
 
-export type CreateRole = MemberRole;
-
-export type AdminAccountFormState = {
-  name: string;
-  email: string;
-  phone: string;
-  password: string;
-  role: '' | CreateRole;
-};
-
 export type AdminMembershipFormState = {
   mentoredById: string;
   mlaType: string;
@@ -40,7 +30,9 @@ export type AdminVisibilityFormState = {
   adminById: string;
   remarks: string;
   certified: boolean;
-  competencyExpiry: string;
+  /** Name printed on reports; blank = their own name. */
+  reportName: string;
+  uid: string;
 };
 
 export type AdminEditFormState = AdminMembershipFormState &
@@ -57,10 +49,12 @@ export type MentorOption = {
 
 /** Fallback when Rights Master tiers are not loaded yet. */
 export const tierBilling: Record<string, string> = {
-  Gold: '30',
-  Diamond: '25',
-  Platinum: '20',
-  Radium: '16',
+  Copper: '50',
+  Silver: '40',
+  Gold: '35',
+  Diamond: '30',
+  Platinum: '25',
+  Radium: '20',
   Ultima: '16',
 };
 
@@ -75,13 +69,15 @@ export function parseBillingDigits(value: string): string {
   return value.replace(/\D/g, '').slice(0, 3);
 }
 
-/** Billing slabs are exactly 40%, exactly 30%, or a typed value below 30%. */
+/** Billing slabs (MiDNA 2.0 chart): 50%, 40%, 35%, 30%, or a typed value below 30%. */
+const BILLING_SLABS = [50, 40, 35, 30];
+
 export function billingSlabError(value: string): string | null {
   const digits = parseBillingDigits(value);
-  if (!digits) return 'Enter the billing % (40%, 30%, or a value below 30%).';
+  if (!digits) return 'Enter the billing % (50%, 40%, 35%, 30%, or a value below 30%).';
   const percent = Number(digits);
-  if (percent === 40 || percent === 30 || percent < 30) return null;
-  return 'Billing % must be 40%, 30%, or below 30%.';
+  if (BILLING_SLABS.includes(percent) || percent < 30) return null;
+  return 'Billing % must be 50%, 40%, 35%, 30%, or below 30%.';
 }
 
 export function billingDigitsForForm(value: string | null | undefined, fallback: string): string {
@@ -90,7 +86,7 @@ export function billingDigitsForForm(value: string | null | undefined, fallback:
 }
 
 /** Fallback dropdown labels when Rights Master has not loaded. */
-export const subscriptionTierOptions: string[] = ['Gold', 'Diamond', 'Platinum', 'Radium'];
+export const subscriptionTierOptions: string[] = ['Copper', 'Silver', 'Gold', 'Diamond', 'Platinum', 'Radium'];
 export const brandingOptions = ['MBA', 'CBA', 'OBA'] as const;
 const baseRoleOptions: MemberRole[] = ['Admin', 'Mentor', 'MLA', 'Consultant'];
 
@@ -98,62 +94,12 @@ const baseRoleOptions: MemberRole[] = ['Admin', 'Mentor', 'MLA', 'Consultant'];
 export function roleOptionsFor(viewerIsSuperAdmin: boolean, current?: string): MemberRole[] {
   return viewerIsSuperAdmin || current === 'Super Admin' ? ['Super Admin', ...baseRoleOptions] : baseRoleOptions;
 }
-export const mlaTypeOptions = ['Consultant', 'Life Coach', 'Expert'] as const;
+export const mlaTypeOptions = ['Counsellor', 'Consultant', 'Life Coach', 'Expert'] as const;
 
 /** MLAs and consultants always work under a mentor. */
 export function roleNeedsMentor(role: string): boolean {
   return role === 'MLA' || role === 'Consultant';
 }
-
-export const emptyAccountForm: AdminAccountFormState = {
-  name: '',
-  email: '',
-  phone: '',
-  password: '',
-  role: '',
-};
-
-/** Required fields for the create form are filled (format checks still run on submit). */
-export function createFormFilled(account: AdminAccountFormState, membership: AdminMembershipFormState): boolean {
-  const name = account.name.trim();
-  const phone = account.phone.trim();
-  const billing = parseBillingDigits(membership.billing);
-  if (!account.role || !name || !phone || !billing) return false;
-  if (!account.email.trim() || !account.password) return false;
-  if (account.role === 'MLA' && !membership.mlaType) return false;
-  return !roleNeedsMentor(account.role) || Boolean(membership.mentoredById);
-}
-
-export const emptyMembershipForm: AdminMembershipFormState = {
-  mentoredById: '',
-  mlaType: '',
-  masType: 'Gold',
-  billing: tierBilling.Gold,
-  doj: '',
-  expiryDate: '',
-  opBal: '',
-};
-
-/** Default membership form seeded from Rights Master (first active tier). */
-export function membershipFormFromRightsTiers(tiers: RightsTierOption[]): AdminMembershipFormState {
-  const first = tiers[0];
-  if (!first) return emptyMembershipForm;
-  return {
-    ...emptyMembershipForm,
-    masType: first.name,
-    billing: String(first.billing_percent),
-  };
-}
-
-export const emptyVisibilityForm: AdminVisibilityFormState = {
-  mrp: 'Show',
-  branding: '',
-  misTraining: '',
-  adminById: '',
-  remarks: '',
-  certified: false,
-  competencyExpiry: '',
-};
 
 export function memberToMembershipForm(member: AdminMemberApi): AdminMembershipFormState {
   const masType = (member.mas_type || 'Gold').trim() || 'Gold';
@@ -176,7 +122,8 @@ export function memberToVisibilityForm(member: AdminMemberApi): AdminVisibilityF
     adminById: member.admin_by_id ? String(member.admin_by_id) : '',
     remarks: member.remarks ?? '',
     certified: member.certified ?? false,
-    competencyExpiry: member.competency_expiry ?? '',
+    reportName: member.report_name ?? '',
+    uid: member.uid ?? '',
   };
 }
 
@@ -219,7 +166,8 @@ export function editMembershipFormToPayload(form: AdminEditFormState): AdminMemb
   return {
     ...membershipFormToPayload(form),
     role: form.role,
-    mla_type: form.role === 'MLA' ? form.mlaType : '',
+    // Mentor logins carry 'Trainer' (SLC Trainer, Platinum) or nothing (DNAi Mentor).
+    mla_type: form.role === 'MLA' || form.role === 'Mentor' ? form.mlaType : '',
   };
 }
 
@@ -231,6 +179,8 @@ export function visibilityFormToPayload(form: AdminVisibilityFormState): AdminVi
     admin_by_id: form.adminById ? Number(form.adminById) : undefined,
     remarks: form.remarks.trim() || undefined,
     certified: form.certified,
-    competency_expiry: form.competencyExpiry || null,
+    // Sent even when blank so clearing it goes back to their own name.
+    report_name: form.reportName.trim(),
+    uid: form.uid.trim(),
   };
 }

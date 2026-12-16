@@ -16,6 +16,8 @@ import {
   LuShieldCheck,
   LuBadgeCheck,
   LuPiggyBank,
+  LuUserRoundPlus,
+  LuTags,
 } from 'react-icons/lu';
 import type { MemberNav } from '../../api/types';
 
@@ -25,7 +27,7 @@ export const navItems = [
   { id: 'scans', label: 'Scans', Icon: LuScanLine, section: 'Scans' },
   { id: 'ledger', label: 'My Ledger', Icon: LuWallet, section: 'Operations', navKey: 'ledger' as const },
   { id: 'wallet', label: 'My Wallet', Icon: LuPiggyBank, section: 'Operations', navKey: 'wallet' as const },
-  { id: 'reports', label: 'My Reports', Icon: LuFileText, section: 'Operations' },
+  { id: 'reports', label: 'My Reports', Icon: LuFileText, section: 'Operations', navKey: 'reports' as const },
   { id: 'network', label: 'Network', Icon: LuNetwork, section: 'Operations', navKey: 'ho_mlas' as const },
   {
     id: 'mentor-trainees',
@@ -33,6 +35,13 @@ export const navItems = [
     Icon: LuUsers,
     section: 'Operations',
     navKey: 'mentor_trainees' as const,
+  },
+  {
+    id: 'mentor-trainee-list',
+    label: 'My Trainees',
+    Icon: LuUsers,
+    section: 'Operations',
+    navKey: 'mentor_mlas' as const,
   },
   {
     id: 'mentor-mlas',
@@ -59,6 +68,20 @@ export const navItems = [
     Icon: LuWallet,
     section: 'Admin',
     navKey: 'admin_topups' as const,
+  },
+  {
+    id: 'admin-registrations',
+    label: 'New Registrations',
+    Icon: LuUserRoundPlus,
+    section: 'Admin',
+    navKey: 'registrations' as const,
+  },
+  {
+    id: 'admin-referral-tags',
+    label: 'Trainees',
+    Icon: LuTags,
+    section: 'Admin',
+    navKey: 'admin_members' as const,
   },
   {
     id: 'admin-review-rewards',
@@ -101,15 +124,11 @@ export function resolveView(value: string): AppView | null {
   return VIEW_ALIASES[value] ?? null;
 }
 
-export function isAppView(value: string): value is AppView {
-  return validViews.has(value);
-}
-
 type NavItem = (typeof navItems)[number];
 type NavKey = keyof MemberNav;
 
 /** Flags older API responses may omit — default to visible. */
-const DEFAULT_VISIBLE = new Set<NavKey>(['mis_cab', 'scans_mla', 'dashboard', 'ledger', 'mis', 'wallet']);
+const DEFAULT_VISIBLE = new Set<NavKey>(['mis_cab', 'scans_mla', 'dashboard', 'ledger', 'mis', 'wallet', 'reports']);
 
 function navAllows(nav: MemberNav, key: NavKey): boolean {
   const value = nav[key];
@@ -154,5 +173,6 @@ export function canAccessView(view: AppView, nav: MemberNav): boolean {
 export function defaultViewFor(nav: MemberNav | null | undefined): AppView {
   if (!nav || navAllows(nav, 'dashboard')) return 'dashboard';
   if (canUploadScans(nav)) return 'scans';
+  if (navAllows(nav, 'wallet')) return 'wallet';
   return 'profile';
 }

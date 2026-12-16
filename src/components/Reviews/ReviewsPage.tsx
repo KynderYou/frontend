@@ -271,9 +271,6 @@ export function ReviewsPage({ onOpenMobileMenu, onOpenProfile }: ReviewsPageProp
           >
             MIS · Reviews
           </h1>
-          <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            Client reviews collected across the network: Google, Instagram, audio and other social media.
-          </p>
         </div>
         <div className="page-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <button type="button" className="btn-icon mobile-menu-btn" aria-label="Open menu" onClick={onOpenMobileMenu}>

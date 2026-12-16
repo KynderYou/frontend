@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getMe, getMlaScans, getMlasState } from '../../api';
+import { getMlaScans, getMlasState } from '../../api';
 import { colors, radius, spacing, typography } from '../../styles/theme';
 import { EmptyState } from '../common/EmptyState';
 import { LastScanCell } from '../common/LastScanCell';
@@ -38,7 +38,6 @@ function scanStatusStyles(status: MlaScanStatus) {
 
 
 export function MentorMlasPage({ onOpenMobileMenu, onOpenProfile }: MentorMlasPageProps) {
-  const [mentorName, setMentorName] = useState('');
   const [mlas, setMlas] = useState<Mla[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -49,9 +48,8 @@ export function MentorMlasPage({ onOpenMobileMenu, onOpenProfile }: MentorMlasPa
   const loadState = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const [member, state] = await Promise.all([getMe(signal), getMlasState(signal, 'mine')]);
+      const state = await getMlasState(signal, 'mine');
       const mapped = mapMlasState(state);
-      setMentorName(member.name || mapped.mentors[0]?.name || '');
       setMlas(mapped.mlas);
       setLoadError('');
     } catch {
@@ -128,11 +126,6 @@ export function MentorMlasPage({ onOpenMobileMenu, onOpenProfile }: MentorMlasPa
           >
             My MLAs
           </h1>
-          <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            {mentorName
-              ? `${mentorName} · view your MLAs and open a row to see their scans`
-              : 'View your MLAs and open a row to see their scans'}
-          </p>
         </div>
         <div className="page-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <button type="button" className="btn-icon mobile-menu-btn" aria-label="Open menu" onClick={onOpenMobileMenu}>

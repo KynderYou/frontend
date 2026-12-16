@@ -46,7 +46,7 @@ function buildPreviewPdf(title: string, lines: string[]): Blob {
   return new Blob([encoder.encode(body)], { type: 'application/pdf' });
 }
 
-function triggerBlobDownload(blob: Blob, filename: string) {
+export function triggerBlobDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;

@@ -1,51 +1,18 @@
 import { apiClient } from '../client';
-import {
-  DEMO_TOKEN,
-  demoLoginResponse,
-  demoMember,
-  isDemoToken,
-  matchesDemoCredentials,
-} from '../demoAuth';
-import { clearToken, getToken, setToken } from '../token';
 import type { LoginRequest, LoginResponse, Member, MessageResponse } from '../types';
 
-/** POST /api/auth/login — falls back to local demo account when backend is unreachable */
+/** POST /api/auth/login — the API sets the HttpOnly session cookie; this tab ends any other session */
 export async function login(body: LoginRequest, signal?: AbortSignal): Promise<LoginResponse> {
-  try {
-    const result = await apiClient<LoginResponse>('/api/auth/login', {
-      method: 'POST',
-      body,
-      signal,
-    });
-    setToken(result.token);
-    return result;
-  } catch (error) {
-    // Frontend-only / GitHub Pages: accept the default demo account when API is down
-    if (matchesDemoCredentials(body.email, body.password)) {
-      const demo = demoLoginResponse();
-      setToken(demo.token);
-      return demo;
-    }
-    throw error;
-  }
+  return apiClient<LoginResponse>('/api/auth/login', { method: 'POST', body, signal });
 }
 
 /** POST /api/auth/activate-login — pay ₹499 reactivation fee for a Suspended account */
 export async function activateLogin(body: LoginRequest, signal?: AbortSignal): Promise<LoginResponse> {
-  const result = await apiClient<LoginResponse>('/api/auth/activate-login', {
-    method: 'POST',
-    body,
-    signal,
-  });
-  setToken(result.token);
-  return result;
+  return apiClient<LoginResponse>('/api/auth/activate-login', { method: 'POST', body, signal });
 }
 
-/** GET /api/auth/me — returns demo member when using frontend-only session */
+/** GET /api/auth/me — 401 when the session cookie is missing, ended or replaced */
 export async function getMe(signal?: AbortSignal): Promise<Member & { gates?: import('../types').LoginGate[] }> {
-  if (isDemoToken(getToken())) {
-    return demoMember;
-  }
   return apiClient<Member & { gates?: import('../types').LoginGate[] }>('/api/auth/me', { signal });
 }
 
@@ -64,21 +31,18 @@ export async function resendVerification(email: string, signal?: AbortSignal): P
   });
 }
 
-/** POST /api/auth/logout — clears local token */
+/** POST /api/auth/logout — ends the session on the server and clears the cookie */
 export async function logout(signal?: AbortSignal): Promise<MessageResponse> {
-  if (isDemoToken(getToken())) {
-    clearToken();
-    return { message: 'Logged out' };
-  }
-
-  try {
-    return await apiClient<MessageResponse>('/api/auth/logout', {
-      method: 'POST',
-      signal,
-    });
-  } finally {
-    clearToken();
-  }
+  return apiClient<MessageResponse>('/api/auth/logout', { method: 'POST', signal });
 }
 
-export { DEMO_TOKEN };
+
+/** POST /api/auth/forgot-password — emails a one-hour reset link (same reply whether or not the account exists) */
+export async function requestPasswordReset(email: string): Promise<MessageResponse> {
+  return apiClient<MessageResponse>('/api/auth/forgot-password', { method: 'POST', body: { email } });
+}
+
+/** POST /api/auth/reset-password — set a new password with the emailed token */
+export async function resetPassword(token: string, password: string): Promise<MessageResponse> {
+  return apiClient<MessageResponse>('/api/auth/reset-password', { method: 'POST', body: { token, password } });
+}

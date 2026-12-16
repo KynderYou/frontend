@@ -88,7 +88,3 @@ export function mapMisScans(page: MisScansPageApi): {
     })),
   };
 }
-
-export function mapMisScanRows(page: MisScansPageApi): NetworkScan[] {
-  return mapMisScans(page).rows;
-}

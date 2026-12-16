@@ -4,9 +4,9 @@ import { colors, spacing } from '../../styles/theme';
 const theme = colors.light;
 
 const QUICK_AMOUNTS = [
-  { value: '100000', label: '₹1,00,000' },
-  { value: '500000', label: '₹5,00,000' },
-  { value: '1000000', label: '₹10,00,000' },
+  { value: '2500', label: '₹2,500' },
+  { value: '5000', label: '₹5,000' },
+  { value: '10000', label: '₹10,000' },
 ] as const;
 
 type AddFundsModalProps = {
@@ -68,7 +68,7 @@ export function AddFundsModal({ open, onClose, onSubmit, submitting = false, err
             <input
               className="form-input"
               inputMode="decimal"
-              placeholder="e.g. 250000"
+              placeholder="e.g. 2500"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />

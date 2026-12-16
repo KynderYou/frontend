@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { colors, sidebarTokens, spacing } from '../../styles/theme';
 import { getVisibleNavItems, isAdminNav, navLabel, type AppView } from './navItems';
 import type { MemberNav } from '../../api/types';
-import logo from '../../assets/midna-logo.png';
+import { BrandLogos } from '../common/BrandLogos';
 
 const theme = colors.light;
 
@@ -28,13 +28,7 @@ export function MobileNavDrawer({ open, onClose, activeView, onNavigate, onLogou
       <button type="button" className="mobile-nav-backdrop" aria-label="Close menu" onClick={onClose} />
       <aside className="mobile-nav-panel" role="dialog" aria-modal="true" aria-label="Navigation menu">
         <div className="mobile-nav-header">
-          <div style={{ height: 36, width: 88, overflow: 'hidden', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-            <img
-              src={logo}
-              alt="Midna"
-              style={{ height: 36, width: 'auto', maxWidth: 110, objectFit: 'contain', objectPosition: 'left center', flexShrink: 0 }}
-            />
-          </div>
+          <BrandLogos height={32} />
           <button type="button" className="btn-icon" aria-label="Close menu" onClick={onClose}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
               <path d="M18 6 6 18M6 6l12 12" />

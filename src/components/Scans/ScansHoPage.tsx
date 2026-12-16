@@ -63,26 +63,21 @@ const sectionLabels: Record<HoSectionId, string> = {
   report: 'Upload',
 };
 
-const sectionMeta: Record<HoSectionId, { title: string; subtitle: string }> = {
+const sectionMeta: Record<HoSectionId, { title: string }> = {
   preprocess: {
     title: 'Preprocess',
-    subtitle: 'Mentor access queue for first-level scan screening.',
   },
   process: {
     title: 'Process',
-    subtitle: 'Mark scans as completed or move them for review. Completed scans go to Download; Flag X scans go to Review.',
   },
   review: {
     title: 'Flag Review',
-    subtitle: 'Confirm Flag X on complex scans, then they move to Download. Send back to Process to fix counts.',
   },
   download: {
     title: 'Download',
-    subtitle: 'Export ready scans as Excel sheets.',
   },
   report: {
     title: 'Report Upload',
-    subtitle: 'Upload report PDFs, then debit report billing from the company ledger.',
   },
 };
 
@@ -484,7 +479,7 @@ export function ScansHoPage({
     if (row.section === 'download') {
       await runAction(row, 'download');
     } else {
-      showSuccess(`${row.scanId}.xlsx downloaded.`);
+      showSuccess(`Excel sheet for ${row.scanId} downloaded.`);
     }
   };
 
@@ -530,11 +525,6 @@ export function ScansHoPage({
           >
             Scans
           </h1>
-          <p className="page-subtitle" style={{ margin: '8px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            {canProcess
-              ? 'Upload scans, then work them through the head office queues.'
-              : 'Upload a scan zip, enter client details, and track your uploads.'}
-          </p>
         </div>
 
         <div className="page-header-actions">
@@ -596,7 +586,6 @@ export function ScansHoPage({
         <div className="scans-card-head">
           <div>
             <h2 className="scans-card-title">{meta.title}</h2>
-            <p className="scans-card-sub">{meta.subtitle}</p>
           </div>
           <span className="scans-card-meta">{rows.length}</span>
         </div>

@@ -197,9 +197,6 @@ export function AdminTopUpsPage({
           >
             Top-up Requests
           </h1>
-          <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            Verify payment proof. Amount is already credited on submit. Rejecting takes the credit back.
-          </p>
         </div>
         <div className="page-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <button type="button" className="btn-icon mobile-menu-btn" aria-label="Open menu" onClick={onOpenMobileMenu}>

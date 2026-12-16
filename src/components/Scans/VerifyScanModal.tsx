@@ -8,7 +8,7 @@ type VerifyScanModalProps = {
   onConfirm: (record: ScanRecord) => Promise<void>;
 };
 
-/** Opened from the Scan Id: the uploader must open every fingerprint and the consent card before verifying. */
+/** Opened from the Status chip: the uploader must open every fingerprint before verifying. */
 export function VerifyScanModal({ record, onClose, onConfirm }: VerifyScanModalProps) {
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -38,19 +38,17 @@ export function VerifyScanModal({ record, onClose, onConfirm }: VerifyScanModalP
       record={record}
       onClose={close}
       title="Verify scan"
+      hideConsent
       footer={(unviewed) => (
         <div className="modal-footer process-scan-footer" style={{ flexWrap: 'wrap' }}>
           {unviewed.length > 0 ? (
             <p className="scan-images-footnote" style={{ margin: 0, flex: '1 1 320px' }}>
-              Open every fingerprint and the consent form to verify · still to view: {unviewed.join(', ')}
+              Open every fingerprint to verify · still to view: {unviewed.join(', ')}
             </p>
           ) : (
             <label className="qc-consent-agree" style={{ flex: '1 1 320px' }}>
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} disabled={submitting} />
-              <span>
-                I have checked the fingerprints and the consent card. It is signed by{' '}
-                {clientName === 'this client' ? 'the client / parent' : `${clientName} / parent`}, legible and belongs to this scan.
-              </span>
+              <span>I have checked the fingerprints. They are legible and belong to {clientName}.</span>
             </label>
           )}
           <button type="button" className="btn-pill-secondary" onClick={close} disabled={submitting}>

@@ -1,13 +1,11 @@
 import { apiClient } from '../client';
 import type {
+  AdminMemberApi,
   AdminMembersStateApi,
   AdminMembershipFieldsPayload,
   AdminMentorsApi,
-  AdminVisibilityFieldsPayload,
-  CreateAdminMemberPayload,
-  CreateAdminMemberResultApi,
+  AdminMemberUpdatePayload,
   DeleteAdminMemberResultApi,
-  ResetAdminMemberPasswordResultApi,
   UpdateAdminMembershipResultApi,
   UpdateAdminMemberStatusResultApi,
   UpdateAdminVisibilityResultApi,
@@ -21,18 +19,6 @@ export async function getAdminMembers(signal?: AbortSignal): Promise<AdminMember
 /** GET /api/admin/mentors */
 export async function getAdminMentors(signal?: AbortSignal): Promise<AdminMentorsApi> {
   return apiClient<AdminMentorsApi>('/api/admin/mentors', { signal });
-}
-
-/** POST /api/admin/members */
-export async function createAdminMember(
-  payload: CreateAdminMemberPayload,
-  signal?: AbortSignal,
-): Promise<CreateAdminMemberResultApi> {
-  return apiClient<CreateAdminMemberResultApi>('/api/admin/members', {
-    method: 'POST',
-    body: payload,
-    signal,
-  });
 }
 
 /** PATCH /api/admin/members/{id}/membership */
@@ -51,7 +37,7 @@ export async function updateAdminMemberMembership(
 /** PATCH /api/admin/members/{id}/visibility */
 export async function updateAdminMemberVisibility(
   memberId: number,
-  payload: AdminVisibilityFieldsPayload,
+  payload: AdminMemberUpdatePayload,
   signal?: AbortSignal,
 ): Promise<UpdateAdminVisibilityResultApi> {
   return apiClient<UpdateAdminVisibilityResultApi>(`/api/admin/members/${memberId}/visibility`, {
@@ -80,17 +66,6 @@ export async function resendAdminMemberVerification(
   signal?: AbortSignal,
 ): Promise<{ message: string }> {
   return apiClient<{ message: string }>(`/api/admin/members/${memberId}/resend-verification`, {
-    method: 'POST',
-    signal,
-  });
-}
-
-/** POST /api/admin/members/{id}/reset-password */
-export async function resetAdminMemberPassword(
-  memberId: number,
-  signal?: AbortSignal,
-): Promise<ResetAdminMemberPasswordResultApi> {
-  return apiClient<ResetAdminMemberPasswordResultApi>(`/api/admin/members/${memberId}/reset-password`, {
     method: 'POST',
     signal,
   });
@@ -129,4 +104,19 @@ export async function declineTopUp(entryId: number, signal?: AbortSignal) {
     method: 'POST',
     signal,
   });
+}
+
+export type CreateAccountPayload = {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  /** Counsellor, Consultant, Smart Life Coach, Expert, Trainer, Mentor, Admin or Super Admin; the subscription follows. */
+  role: string;
+  mentored_by_id?: number | null;
+};
+
+/** POST /api/admin/members — create an account (Mentor and field roles get a verification email) */
+export async function createAdminMember(body: CreateAccountPayload): Promise<{ message: string; member: AdminMemberApi }> {
+  return apiClient('/api/admin/members', { method: 'POST', body });
 }

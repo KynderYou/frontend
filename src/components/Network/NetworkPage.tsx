@@ -240,9 +240,6 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
         >
           Network
         </h1>
-        <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-          Click an admin or mentor to see their own scans · use the arrows to open an admin's mentors and a mentor's consultants and MLAs.
-        </p>
       </div>
       <div className="page-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <button type="button" className="btn-icon mobile-menu-btn" aria-label="Open menu" onClick={onOpenMobileMenu}>

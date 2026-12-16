@@ -29,12 +29,4 @@ function resolveConfig(): EnvironmentConfig {
 /** Active environment config — driven by `ACTIVE_BACKEND` in api/backendEnv.ts */
 export const env: EnvironmentConfig = resolveConfig();
 
-export function isDevelopment(): boolean {
-  return ACTIVE_BACKEND === 'development';
-}
-
-export function isProduction(): boolean {
-  return ACTIVE_BACKEND === 'production';
-}
-
 export type { AppEnvironment, BackendEnv, EnvironmentConfig };

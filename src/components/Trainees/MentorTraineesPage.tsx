@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getMe, getTraineeScans, getTraineesState } from '../../api';
+import { getTraineeScans, getTraineesState } from '../../api';
 import { colors, radius, spacing, typography } from '../../styles/theme';
 import { EmptyState } from '../common/EmptyState';
 import { LastScanCell } from '../common/LastScanCell';
@@ -38,7 +38,6 @@ function scanStatusStyles(status: TraineeScanStatus) {
 
 
 export function MentorTraineesPage({ onOpenMobileMenu, onOpenProfile }: MentorTraineesPageProps) {
-  const [mentorName, setMentorName] = useState('');
   const [trainees, setTrainees] = useState<Trainee[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -49,9 +48,8 @@ export function MentorTraineesPage({ onOpenMobileMenu, onOpenProfile }: MentorTr
   const loadState = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const [member, state] = await Promise.all([getMe(signal), getTraineesState(signal, 'mine')]);
+      const state = await getTraineesState(signal, 'mine');
       const mapped = mapTraineesState(state);
-      setMentorName(member.name || mapped.mentors[0]?.name || '');
       setTrainees(mapped.trainees);
       setLoadError('');
     } catch {
@@ -128,11 +126,6 @@ export function MentorTraineesPage({ onOpenMobileMenu, onOpenProfile }: MentorTr
           >
             My Consultants
           </h1>
-          <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            {mentorName
-              ? `${mentorName} · consultants who upload scans under you`
-              : 'Consultants who upload scans under you'}
-          </p>
         </div>
         <div className="page-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <button type="button" className="btn-icon mobile-menu-btn" aria-label="Open menu" onClick={onOpenMobileMenu}>

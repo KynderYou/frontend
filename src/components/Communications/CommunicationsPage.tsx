@@ -369,13 +369,6 @@ export function CommunicationsPage({
           >
             Communications
           </h1>
-          <p className="page-subtitle" style={{ margin: '6px 0 0', fontSize: 16, color: theme['text-secondary'] }}>
-            {canPublish
-              ? isMentor
-                ? 'Publish to your network only: consultants and MLAs you mentor.'
-                : 'Broadcast notices, optional polls, and reply threads, not a live chat.'
-              : 'View notices shared with you. Only Admin and Mentors can publish.'}
-          </p>
         </div>
         <div className="page-header-actions">
           <button type="button" className="btn-icon mobile-menu-btn" aria-label="Open menu" onClick={onOpenMobileMenu}>

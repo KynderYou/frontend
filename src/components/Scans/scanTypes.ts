@@ -14,6 +14,10 @@ export type ScanDetails = {
   mrp: string;
   /** Mentor/Expert's own client price (₹1,999 to ₹4,000); billing uses the package price. */
   clientPrice?: string;
+  /** The trainee picked when Ref by is Trainee. */
+  referrerId?: number | null;
+  /** Diamond and up: leave the price off the report. */
+  hidePrice?: boolean;
 };
 
 export const STATUS_REJECTED_BY_HO = 'Rejected by H.O';
@@ -42,27 +46,8 @@ export type ScanRecord = {
   details: ScanDetails;
   detailsSaved: boolean;
   exported: boolean;
+  printsDownloaded?: boolean;
   images?: ScanImage[];
   /** Trainee who uploaded on the mentor's behalf */
   uploadedBy?: string;
 };
-
-export const defaultScanDetails = (): ScanDetails => ({
-  clientType: '',
-  referredBy: '',
-  name: '',
-  age: '',
-  phone: '',
-  gender: '',
-  mrp: '',
-});
-
-let seedScanSerialByDate: Record<string, number> = {};
-
-export function nextScanId() {
-  const now = new Date();
-  const datePart = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).replace(/-/g, '');
-  const serial = (seedScanSerialByDate[datePart] ?? 0) + 1;
-  seedScanSerialByDate[datePart] = serial;
-  return `T${datePart}${String(serial).padStart(3, '0')}`;
-}
