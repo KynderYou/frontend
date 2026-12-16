@@ -82,3 +82,13 @@ export async function logout(signal?: AbortSignal): Promise<MessageResponse> {
 }
 
 export { DEMO_TOKEN };
+
+/** POST /api/auth/forgot-password — emails a one-hour reset link (same reply whether or not the account exists) */
+export async function requestPasswordReset(email: string): Promise<MessageResponse> {
+  return apiClient<MessageResponse>('/api/auth/forgot-password', { method: 'POST', body: { email } });
+}
+
+/** POST /api/auth/reset-password — set a new password with the emailed token */
+export async function resetPassword(token: string, password: string): Promise<MessageResponse> {
+  return apiClient<MessageResponse>('/api/auth/reset-password', { method: 'POST', body: { token, password } });
+}
