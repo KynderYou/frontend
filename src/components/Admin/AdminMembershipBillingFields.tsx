@@ -1,6 +1,8 @@
 import type { AdminMembershipFormState, MentorOption, RightsTierOption } from './adminProfileForm';
 import { billingForTier, mlaTypeOptions, subscriptionTierOptions } from './adminProfileForm';
 import { BillingSlabField } from './BillingSlabField';
+import { useCurrentMember } from '../Auth/MemberContext';
+import { isSuperAdminRole } from '../../utils/roles';
 
 type AdminMembershipBillingFieldsProps = {
   form: AdminMembershipFormState;
@@ -30,6 +32,7 @@ export function AdminMembershipBillingFields({
   mentorMode = false,
   hideDates = false,
 }: AdminMembershipBillingFieldsProps) {
+  const viewerRole = useCurrentMember()?.role;
   const needsMentor = consultantMode || mentorRequired;
   const tierNames =
     rightsTiers.length > 0 ? rightsTiers.map((t) => t.name) : subscriptionTierOptions;
@@ -144,7 +147,8 @@ export function AdminMembershipBillingFields({
         </label>
           </>
         ) : null}
-        {!consultantMode ? (
+        {/* Opening balance is spendable money: only the Super Admin sets it (the API enforces this too). */}
+        {!consultantMode && isSuperAdminRole(viewerRole) ? (
           <label className="form-field">
             <span className="form-label">Opening balance</span>
             <input

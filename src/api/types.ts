@@ -136,7 +136,6 @@ export type LoginGate = {
 };
 
 export type LoginResponse = {
-  token: string;
   member: Member;
   gates?: LoginGate[];
 };

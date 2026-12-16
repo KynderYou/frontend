@@ -8,6 +8,8 @@ import { parseLoginGateDetail } from '../../utils/loginGates';
 
 type AuthPageProps = {
   onAuthenticated: (member: Member, gates?: LoginGate[]) => void;
+  /** Why the last session ended (e.g. signed in on another device), shown above the form. */
+  signedOutMessage?: string;
 };
 
 /** Read once at load, before the app rewrites the hash: `#/reset-password?token=…` from the reset email. */
@@ -16,7 +18,7 @@ const resetTokenFromLink = (() => {
   return path === 'reset-password' ? new URLSearchParams(query).get('token') : null;
 })();
 
-export function AuthPage({ onAuthenticated }: AuthPageProps) {
+export function AuthPage({ onAuthenticated, signedOutMessage = '' }: AuthPageProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -215,6 +217,11 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
             </div>
 
             {notice ? <p className="auth-status-copy auth-notice">{notice}</p> : null}
+            {!notice && !error && signedOutMessage ? (
+              <p className="auth-error" role="status">
+                {signedOutMessage}
+              </p>
+            ) : null}
 
             {error && (
               <p className="auth-error" role="alert">

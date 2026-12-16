@@ -1,24 +1,8 @@
 import { apiClient } from '../client';
-import { isDemoToken } from '../demoAuth';
-import { getToken } from '../token';
 import type { MisNetworkStateApi, MisScansPageApi } from '../types';
 
 /** GET /api/mis/network */
 export async function getMisNetwork(year: number, signal?: AbortSignal): Promise<MisNetworkStateApi> {
-  if (isDemoToken(getToken())) {
-    return {
-      year,
-      months_so_far: 0,
-      default_month: 0,
-      last_quarter_label: '',
-      low_performer_threshold: 10,
-      year_totals: { scans: 0, reviews: 0, billing: 0 },
-      reviews_by_month: [],
-      billing_by_month: [],
-      performance_rows: [],
-      low_performers: [],
-    };
-  }
   return apiClient<MisNetworkStateApi>(`/api/mis/network?year=${year}`, { signal });
 }
 
@@ -35,9 +19,6 @@ type MisScansQuery = {
 
 /** GET /api/mis/scans */
 export async function getMisScans(query: MisScansQuery = {}, signal?: AbortSignal): Promise<MisScansPageApi> {
-  if (isDemoToken(getToken())) {
-    return { year: query.year ?? 2026, total: 0, page: 1, page_size: 12, rows: [], mla_options: [] };
-  }
   const params = new URLSearchParams();
   params.set('year', String(query.year ?? 2026));
   params.set('page', String(query.page ?? 1));

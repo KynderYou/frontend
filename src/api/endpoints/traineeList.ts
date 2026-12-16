@@ -1,6 +1,4 @@
 import { apiClient } from '../client';
-import { isDemoToken } from '../demoAuth';
-import { getToken } from '../token';
 
 /** A trainee: below Copper, not a login. Their trainer uploads for them and picks them in Ref by. */
 export type ListedTrainee = {
@@ -39,6 +37,5 @@ export async function removeListedTrainee(id: number): Promise<ListedTrainee[]> 
 
 /** GET /api/trainee-list/options — trainees this uploader may pick in Ref by */
 export async function getTraineeOptions(signal?: AbortSignal): Promise<TraineeOption[]> {
-  if (isDemoToken(getToken())) return [];
   return apiClient<TraineeOption[]>('/api/trainee-list/options', { signal });
 }

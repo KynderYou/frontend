@@ -12,8 +12,6 @@ export { ACTIVE_BACKEND, API_BASE_URL, BACKEND_URLS } from './backendEnv';
 export type { BackendEnv } from './backendEnv';
 export { ApiError, isApiError } from './errors';
 export * from './endpoints';
-export { clearToken, getToken, setToken } from './token';
-export { DEMO_EMAIL, DEMO_PASSWORD } from './demoAuth';
 export type {
   Certification,
   ChangePasswordPayload,

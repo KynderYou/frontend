@@ -1,23 +1,15 @@
 import { fetchAuthenticatedAsset } from '../assetUrl';
 import { apiClient, apiDownload, apiUpload } from '../client';
-import { isDemoToken } from '../demoAuth';
-import { getToken } from '../token';
 import { isApiError } from '../errors';
 import type { HoScan, HoScanActionPayload, HoScanDetail, MlaScan, MlaScanUpdatePayload, RecycleBinScan, ScanFamily } from '../types';
 
 /** GET /api/scans/me */
 export async function getMyMlaScans(signal?: AbortSignal): Promise<MlaScan[]> {
-  if (isDemoToken(getToken())) {
-    return [];
-  }
   return apiClient<MlaScan[]>('/api/scans/me', { signal });
 }
 
 /** GET /api/scans/families — families this uploader has started, newest first */
 export async function getMyFamilies(signal?: AbortSignal): Promise<ScanFamily[]> {
-  if (isDemoToken(getToken())) {
-    return [];
-  }
   return apiClient<ScanFamily[]>('/api/scans/families', { signal });
 }
 
@@ -41,9 +33,6 @@ export async function createMlaScan(
     family_id?: number;
   },
 ): Promise<MlaScan> {
-  if (isDemoToken(getToken())) {
-    throw new Error('Upload not available in demo mode');
-  }
   const formData = new FormData();
   formData.append('file', file);
   if (consentFile) formData.append('consent_file', consentFile);
@@ -67,25 +56,16 @@ export async function createMlaScan(
 
 /** PATCH /api/scans/{id} */
 export async function updateMlaScan(scanId: number, body: MlaScanUpdatePayload): Promise<MlaScan> {
-  if (isDemoToken(getToken())) {
-    throw new Error('Update not available in demo mode');
-  }
   return apiClient<MlaScan>(`/api/scans/${scanId}`, { method: 'PATCH', body });
 }
 
 /** POST /api/scans/{id}/verify */
 export async function verifyMlaScan(scanId: number): Promise<MlaScan> {
-  if (isDemoToken(getToken())) {
-    throw new Error('Not available in demo mode');
-  }
   return apiClient<MlaScan>(`/api/scans/${scanId}/verify`, { method: 'POST' });
 }
 
 /** POST /api/scans/{id}/export */
 export async function exportMlaScan(scanId: number): Promise<MlaScan> {
-  if (isDemoToken(getToken())) {
-    throw new Error('Export not available in demo mode');
-  }
   return apiClient<MlaScan>(`/api/scans/${scanId}/export`, { method: 'POST' });
 }
 
@@ -96,9 +76,6 @@ export async function markPrintsDownloaded(scanId: number): Promise<MlaScan> {
 
 /** DELETE /api/scans/{id} */
 export async function deleteMlaScan(scanId: number): Promise<void> {
-  if (isDemoToken(getToken())) {
-    return;
-  }
   await apiClient<void>(`/api/scans/${scanId}`, { method: 'DELETE' });
 }
 
@@ -119,17 +96,11 @@ export async function resolveMlaScanListImages(scans: MlaScan[]): Promise<MlaSca
 
 /** GET /api/scans/ho */
 export async function getHoScans(signal?: AbortSignal): Promise<HoScan[]> {
-  if (isDemoToken(getToken())) {
-    return [];
-  }
   return apiClient<HoScan[]>('/api/scans/ho', { signal });
 }
 
 /** GET /api/scans/ho/{id} — includes fingerprint image URLs */
 export async function getHoScanDetail(scanId: number, signal?: AbortSignal): Promise<HoScanDetail> {
-  if (isDemoToken(getToken())) {
-    throw new Error('Scan detail not available in demo mode');
-  }
   return apiClient<HoScanDetail>(`/api/scans/ho/${scanId}`, { signal });
 }
 
@@ -146,9 +117,6 @@ export async function resolveHoScanImages(detail: HoScanDetail): Promise<HoScanD
 
 /** GET /api/scans/ho/{id}/excel — saves the scan sheet as {scanCode}.xlsx */
 export async function downloadHoScanExcel(scanId: number, scanCode: string): Promise<void> {
-  if (isDemoToken(getToken())) {
-    throw new Error('Download not available in demo mode');
-  }
   await apiDownload(`/api/scans/ho/${scanId}/excel`, `${scanCode}.xlsx`);
 }
 
@@ -164,41 +132,26 @@ export async function getHoScanExcelData(
 
 /** GET /api/scans/ho/recycle-bin — debited scans that still hold fingerprint images (Admin) */
 export async function getRecycleBin(signal?: AbortSignal): Promise<RecycleBinScan[]> {
-  if (isDemoToken(getToken())) {
-    return [];
-  }
   return apiClient<RecycleBinScan[]>('/api/scans/ho/recycle-bin', { signal });
 }
 
 /** GET /api/scans/ho/recycle-bin/{id} — includes fingerprint image URLs */
 export async function getRecycleBinScan(scanId: number, signal?: AbortSignal): Promise<HoScanDetail> {
-  if (isDemoToken(getToken())) {
-    throw new Error('Scan detail not available in demo mode');
-  }
   return apiClient<HoScanDetail>(`/api/scans/ho/recycle-bin/${scanId}`, { signal });
 }
 
 /** DELETE /api/scans/ho/recycle-bin/{id}/images — permanently removes the ZIP and fingerprint images */
 export async function purgeRecycleBinImages(scanId: number): Promise<void> {
-  if (isDemoToken(getToken())) {
-    throw new Error('Not available in demo mode');
-  }
   await apiClient<void>(`/api/scans/ho/recycle-bin/${scanId}/images`, { method: 'DELETE' });
 }
 
 /** DELETE /api/scans/ho/recycle-bin — Super Admin purges every scan's ZIP and fingerprint images */
 export async function emptyRecycleBin(): Promise<{ purged: number }> {
-  if (isDemoToken(getToken())) {
-    throw new Error('Not available in demo mode');
-  }
   return apiClient<{ purged: number }>('/api/scans/ho/recycle-bin', { method: 'DELETE' });
 }
 
 /** POST /api/scans/ho/{id}/report — attach the report PDF (Admin) */
 export async function uploadHoScanReport(scanId: number, file: File): Promise<HoScan> {
-  if (isDemoToken(getToken())) {
-    throw new Error('Upload not available in demo mode');
-  }
   const formData = new FormData();
   formData.append('file', file);
   return apiUpload<HoScan>(`/api/scans/ho/${scanId}/report`, formData, { timeoutMs: 120000 });
@@ -206,9 +159,6 @@ export async function uploadHoScanReport(scanId: number, file: File): Promise<Ho
 
 /** POST /api/scans/ho/{id}/action */
 export async function hoScanAction(scanId: number, body: HoScanActionPayload): Promise<HoScan | null> {
-  if (isDemoToken(getToken())) {
-    throw new Error('Action not available in demo mode');
-  }
   try {
     return await apiClient<HoScan>(`/api/scans/ho/${scanId}/action`, { method: 'POST', body });
   } catch (error) {

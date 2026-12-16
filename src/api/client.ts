@@ -1,6 +1,6 @@
 import { env } from '../config/env';
+import { notifySessionEnded, sessionEndedMessage } from './authEvents';
 import { ApiError } from './errors';
-import { getToken } from './token';
 import type { RequestOptions } from './types';
 
 /** Full API URL for a path; also used for protected file downloads so they follow the same host rules. */
@@ -46,15 +46,14 @@ export async function apiClient<T>(path: string, options: RequestOptions = {}): 
   const onAbort = () => controller.abort();
   signal?.addEventListener('abort', onAbort);
 
-  const token = getToken();
-
   try {
     const response = await fetch(buildUrl(path), {
       method,
+      // The session is an HttpOnly cookie set by the API; the page itself never sees it.
+      credentials: 'include',
       headers: {
         Accept: 'application/json',
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -64,6 +63,8 @@ export async function apiClient<T>(path: string, options: RequestOptions = {}): 
     const parsed = await parseBody(response);
 
     if (!response.ok) {
+      const ended = response.status === 401 ? sessionEndedMessage(parsed) : null;
+      if (ended) notifySessionEnded(ended);
       throw new ApiError(response.status, response.statusText, parsed);
     }
 
@@ -98,14 +99,13 @@ export async function apiUpload<T>(
   const onAbort = () => controller.abort();
   signal?.addEventListener('abort', onAbort);
 
-  const token = getToken();
-
   try {
     const response = await fetch(buildUrl(path), {
       method,
+      // The session is an HttpOnly cookie set by the API; the page itself never sees it.
+      credentials: 'include',
       headers: {
         Accept: 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: formData,
       signal: controller.signal,
@@ -114,6 +114,8 @@ export async function apiUpload<T>(
     const parsed = await parseBody(response);
 
     if (!response.ok) {
+      const ended = response.status === 401 ? sessionEndedMessage(parsed) : null;
+      if (ended) notifySessionEnded(ended);
       throw new ApiError(response.status, response.statusText, parsed);
     }
 
@@ -136,9 +138,8 @@ export async function apiUpload<T>(
 
 /** Authenticated GET that saves the response body as a file in the browser. */
 export async function apiDownload(path: string, fallbackName: string): Promise<void> {
-  const token = getToken();
   const response = await fetch(buildUrl(path), {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    credentials: 'include',
   });
   if (!response.ok) {
     throw new ApiError(response.status, response.statusText, await parseBody(response));

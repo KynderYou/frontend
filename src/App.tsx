@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import './App.css';
-import { getMe, getToken, logout as apiLogout } from './api';
-import { TOKEN_STORAGE_KEY } from './api/token';
+import { getMe, logout as apiLogout } from './api';
+import { announceAuthChange, onAuthChangeElsewhere, onSessionEnded } from './api/authEvents';
 import type { Member } from './api';
 import { getThemeCssVars } from './styles/theme';
 import { Sidebar } from './components/Layout/Sidebar';
@@ -112,7 +112,9 @@ function writeHash(
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [authChecking, setAuthChecking] = useState(() => Boolean(getToken()));
+  // The session cookie is HttpOnly, so only the API can say whether we're signed in.
+  const [authChecking, setAuthChecking] = useState(true);
+  const [signedOutMessage, setSignedOutMessage] = useState('');
   const [member, setMember] = useState<Member | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -195,15 +197,20 @@ function App() {
 
   const clearMisScanCode = useCallback(() => setMisScanCode(null), []);
 
-  // The login token is shared by every tab: if another tab signs in as someone else (or out), reload so
+  // The session cookie is shared by every tab: if another tab signs in as someone else (or out), reload so
   // this tab never shows one member's name over another member's data.
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === TOKEN_STORAGE_KEY) window.location.reload();
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  useEffect(() => onAuthChangeElsewhere(() => window.location.reload()), []);
+
+  // Any API call that finds the session ended (signed in elsewhere, expired) sends us to sign-in with the reason.
+  useEffect(
+    () =>
+      onSessionEnded((message) => {
+        setMember(null);
+        setIsAuthenticated(false);
+        setSignedOutMessage(message);
+      }),
+    [],
+  );
 
   const openCommunicationThread = (id: string) => {
     setThreadId(id);
@@ -211,11 +218,6 @@ function App() {
   };
 
   useEffect(() => {
-    if (!getToken()) {
-      setAuthChecking(false);
-      return;
-    }
-
     let cancelled = false;
     getMe()
       .then((current) => {
@@ -227,7 +229,6 @@ function App() {
       })
       .catch(() => {
         if (cancelled) return;
-        void apiLogout().catch(() => undefined);
         setMember(null);
         setIsAuthenticated(false);
       })
@@ -276,7 +277,10 @@ function App() {
   }, [mobileMenuOpen]);
 
   const handleLogout = () => {
-    void apiLogout().catch(() => undefined);
+    void apiLogout()
+      .catch(() => undefined)
+      .finally(announceAuthChange);
+    setSignedOutMessage('');
     setMember(null);
     setThreadId(null);
     setTopUpId(null);
@@ -305,7 +309,10 @@ function App() {
           />
         ) : (
           <AuthPage
+            signedOutMessage={signedOutMessage}
             onAuthenticated={(current, gates) => {
+              announceAuthChange();
+              setSignedOutMessage('');
               setMember(current);
               setIsAuthenticated(true);
               const gateView = viewForGate(primarySoftGate(gates));
