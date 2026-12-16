@@ -46,9 +46,14 @@ export async function submitLedgerTopUp(amount: string, proof: File): Promise<Le
 }
 
 /** POST /api/ledger/credit-funds — Admin / Super Admin credits someone in their network from their own ledger */
-export async function creditFunds(memberId: number, amount: string, note: string): Promise<LedgerData> {
+export async function creditFunds(
+  memberId: number,
+  amount: string,
+  note: string,
+  destination: 'ledger' | 'wallet',
+): Promise<LedgerData> {
   return apiClient<LedgerData>('/api/ledger/credit-funds', {
     method: 'POST',
-    body: { member_id: memberId, amount, note },
+    body: { member_id: memberId, amount, note, destination },
   });
 }

@@ -4,12 +4,16 @@ import { colors, spacing } from '../../styles/theme';
 const theme = colors.light;
 
 type Person = { id: number; name: string; role: string };
+export type CreditDestination = 'ledger' | 'wallet';
+
+/** Admins run their own admin ledger and have no wallet. */
+const hasWallet = (person: Person | undefined) => !person || !/admin/i.test(person.role);
 
 type CreditFundsModalProps = {
   open: boolean;
   people: Person[];
   onClose: () => void;
-  onSubmit: (memberId: number, amount: string, note: string) => Promise<void>;
+  onSubmit: (memberId: number, amount: string, note: string, destination: CreditDestination) => Promise<void>;
   submitting?: boolean;
   error?: string;
 };
@@ -19,6 +23,7 @@ export function CreditFundsModal({ open, people, onClose, onSubmit, submitting =
   const [memberId, setMemberId] = useState('');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
+  const [destination, setDestination] = useState<CreditDestination>('ledger');
 
   useEffect(() => {
     if (!open) return;
@@ -35,6 +40,9 @@ export function CreditFundsModal({ open, people, onClose, onSubmit, submitting =
 
   if (!open) return null;
 
+  const person = people.find((p) => String(p.id) === memberId);
+  const walletAllowed = hasWallet(person);
+  const target: CreditDestination = walletAllowed ? destination : 'ledger';
   const numeric = Number(amount.replace(/[,₹\s]/g, ''));
   const canSubmit = Boolean(memberId) && numeric > 0 && !submitting;
 
@@ -53,7 +61,9 @@ export function CreditFundsModal({ open, people, onClose, onSubmit, submitting =
             <h2 id="credit-funds-title" className="modal-title">
               Credit funds
             </h2>
-            <p className="modal-subtitle">Credit someone in your network. The amount is debited from your ledger.</p>
+            <p className="modal-subtitle">
+              Credit someone's ledger or wallet in your network. The amount is debited from your ledger.
+            </p>
           </div>
           <button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -76,6 +86,25 @@ export function CreditFundsModal({ open, people, onClose, onSubmit, submitting =
               </select>
             </div>
           </label>
+          <div className="form-field">
+            <span className="form-label">Credit to</span>
+            <div className="wallet-side-toggle" role="radiogroup" aria-label="Credit to ledger or wallet">
+              {(['ledger', 'wallet'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={target === option}
+                  className={`wallet-side-btn is-credit${target === option ? ' is-active' : ''}`}
+                  disabled={option === 'wallet' && !walletAllowed}
+                  title={option === 'wallet' && !walletAllowed ? 'Admins have no wallet' : undefined}
+                  onClick={() => setDestination(option)}
+                >
+                  {option === 'ledger' ? 'Ledger' : 'Wallet'}
+                </button>
+              ))}
+            </div>
+          </div>
           <label className="form-field">
             <span className="form-label">Amount (₹)</span>
             <input
@@ -91,7 +120,7 @@ export function CreditFundsModal({ open, people, onClose, onSubmit, submitting =
             <input
               className="form-input"
               maxLength={120}
-              placeholder="Shown on both ledgers"
+              placeholder="Shown on both entries"
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
@@ -111,7 +140,7 @@ export function CreditFundsModal({ open, people, onClose, onSubmit, submitting =
             type="button"
             className="btn-pill-primary"
             disabled={!canSubmit}
-            onClick={() => void onSubmit(Number(memberId), amount, note)}
+            onClick={() => void onSubmit(Number(memberId), amount, note, target)}
           >
             {submitting ? 'Crediting…' : 'Credit funds'}
           </button>

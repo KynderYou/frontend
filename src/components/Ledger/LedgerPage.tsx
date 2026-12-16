@@ -13,7 +13,7 @@ import { TopUpModal } from './TopUpModal';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { AddCompanyEntryModal } from './AddCompanyEntryModal';
 import { AddFundsModal } from './AddFundsModal';
-import { CreditFundsModal } from './CreditFundsModal';
+import { CreditFundsModal, type CreditDestination } from './CreditFundsModal';
 import { LedgerPeriodFilter } from './LedgerPeriodFilter';
 import { LedgerPeopleFilter } from './LedgerPeopleFilter';
 import {
@@ -474,15 +474,15 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
     }
   };
 
-  const handleCreditFunds = async (memberId: number, amount: string, note: string) => {
+  const handleCreditFunds = async (memberId: number, amount: string, note: string, destination: CreditDestination) => {
     setCreditSubmitting(true);
     setCreditError('');
     try {
-      await creditFunds(memberId, amount, note);
+      await creditFunds(memberId, amount, note, destination);
       setReloadKey((key) => key + 1);
       setCreditOpen(false);
       const name = people.find((person) => person.id === memberId)?.name ?? 'Member';
-      showSuccess(`Credited ${name} · debited from your ledger`);
+      showSuccess(`Credited ${name}'s ${destination} · debited from your ledger`);
     } catch (err) {
       const detail = err instanceof ApiError ? (err.body as { detail?: unknown } | null)?.detail : null;
       const message = typeof detail === 'string' ? detail : 'Could not credit funds. Please try again.';

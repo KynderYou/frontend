@@ -9428,6 +9428,16 @@ div.mentor-picker-row {
   color: #fff;
 }
 
+/* Inside a stacked form field, keep the toggle its own width (as on the Wallet page). */
+.form-field > .wallet-side-toggle {
+  align-self: flex-start;
+}
+
+.wallet-side-btn:disabled {
+  color: var(--color-text-muted, #adb5bd);
+  cursor: not-allowed;
+}
+
 @media (max-width: 860px) {
   .wallet-form-grid {
     grid-template-columns: 1fr;
