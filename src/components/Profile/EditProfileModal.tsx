@@ -302,7 +302,7 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
               />
             </label>
 
-            <label className="form-field">
+            <label className="form-field" style={{ marginTop: 18 }}>
               <span className="form-label">Availability</span>
               <div className="form-select-wrap">
                 <select className="form-input form-select" value={form.availability} onChange={update('availability')}>
@@ -317,7 +317,7 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
             </label>
 
             {isAdminRole(profile.role) ? (
-              <label className="form-field">
+              <label className="form-field" style={{ marginTop: 18 }}>
                 <span className="form-label">Bank/UPI details (shown to your members in Top up)</span>
                 <textarea
                   className="form-input form-textarea"

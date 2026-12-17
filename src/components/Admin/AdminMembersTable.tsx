@@ -59,6 +59,7 @@ export function AdminMembersTable({
               <th>Billing</th>
               <th>Address</th>
               <th>Created</th>
+              {viewerIsSuperAdmin ? <th>Last active</th> : null}
               <th className="col-center">Status</th>
               <th className="col-center">Admin</th>
               <th className="col-center">Delete</th>
@@ -107,6 +108,14 @@ export function AdminMembersTable({
                       </span>
                     ) : null}
                   </td>
+                  {viewerIsSuperAdmin ? (
+                    <td data-label="Last active">
+                      {member.last_active_at || <span className="scans-table-meta" style={{ marginTop: 0 }}>Never signed in</span>}
+                      {member.last_login_at ? (
+                        <span className="scans-table-meta">Signed in {member.last_login_at}</span>
+                      ) : null}
+                    </td>
+                  ) : null}
                   <td data-label="Status">
                     <span className="scans-status-chip" style={statusStyles(member.status)}>
                       {member.status}

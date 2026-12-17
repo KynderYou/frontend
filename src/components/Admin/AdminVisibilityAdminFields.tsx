@@ -31,19 +31,6 @@ export function AdminVisibilityAdminFields({
       <p className="admin-form-section-sub">Admin-only · includes certification status</p>
       <div className="admin-create-grid">
         <label className="form-field">
-          <span className="form-label">MRP visibility</span>
-          <div className="form-select-wrap">
-            <select
-              className="form-input form-select"
-              value={form.mrp}
-              onChange={(e) => update('mrp', e.target.value as 'Show' | 'Hide')}
-            >
-              <option value="Show">Show</option>
-              <option value="Hide">Hide</option>
-            </select>
-          </div>
-        </label>
-        <label className="form-field">
           <span className="form-label">Branding</span>
           <div className="form-select-wrap">
             <select className="form-input form-select" value={form.branding} onChange={(e) => update('branding', e.target.value)}>
