@@ -61,7 +61,7 @@ export function RegistrationsPage({ onOpenMobileMenu, onOpenProfile, onNavigate 
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const [regs, mentorRows] = await Promise.all([getRegistrations(signal), getAdminMentors(signal)]);
+      const [regs, mentorRows] = await Promise.all([getRegistrations(signal), getAdminMentors(signal, true)]);
       setRows(regs);
       setMentors(mentorRows.mentors);
     } catch (err) {

@@ -16,9 +16,9 @@ export async function getAdminMembers(signal?: AbortSignal): Promise<AdminMember
   return apiClient<AdminMembersStateApi>('/api/admin/members', { signal });
 }
 
-/** GET /api/admin/mentors */
-export async function getAdminMentors(signal?: AbortSignal): Promise<AdminMentorsApi> {
-  return apiClient<AdminMentorsApi>('/api/admin/mentors', { signal });
+/** GET /api/admin/mentors — includeAdmins adds Admins (registration approval only). */
+export async function getAdminMentors(signal?: AbortSignal, includeAdmins = false): Promise<AdminMentorsApi> {
+  return apiClient<AdminMentorsApi>(`/api/admin/mentors${includeAdmins ? '?include_admins=true' : ''}`, { signal });
 }
 
 /** PATCH /api/admin/members/{id}/membership */
