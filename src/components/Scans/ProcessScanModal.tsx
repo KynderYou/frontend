@@ -125,12 +125,12 @@ function RidgeInput({
 const URC_ONLY_PATTERNS = ['ULOOP', 'ARCH'];
 const RRC_ONLY_PATTERNS = ['RLOOP'];
 
-/** Mirrors the backend Flag X rule: RLOOP always; otherwise (URC + 3) < RRC for patterns that take both counts. */
+/** Mirrors the backend Flag X rule: RLOOP always; otherwise RRC ≥ URC + 3 for patterns that take both counts. */
 function isFlaggedRidge(urc: string, rrc: string, main: string): boolean {
   if (RRC_ONLY_PATTERNS.includes(main)) return true;
   if (URC_ONLY_PATTERNS.includes(main)) return false;
   if (urc.trim() === '' || rrc.trim() === '') return false;
-  return Number(urc) + 3 < Number(rrc);
+  return Number(urc) + 3 <= Number(rrc);
 }
 
 const VIEW_TABS = ['L', 'C', 'R'] as const satisfies readonly FingerViewTab[];
@@ -741,7 +741,7 @@ export function ProcessScanModal({
               <div
                 className="process-scan-flag-banner"
                 role="status"
-                title={`Flagged fingers (RRC more than URC + 3): ${flaggedFingers.join(', ')}`}
+                title={`Flagged fingers (RRC is URC + 3 or more): ${flaggedFingers.join(', ')}`}
               >
                 <LuTriangleAlert size={16} aria-hidden="true" />
                 <strong>Alert - DDS</strong>
@@ -818,7 +818,7 @@ export function ProcessScanModal({
               <p className="form-field-error process-scan-flag-error" role="alert">
                 {rrcOnly
                   ? `Flag X on ${finger}: RLOOP is always flagged X`
-                  : `Flag X on ${finger}: RRC ${rrc} is more than URC ${urc} + 3`}
+                  : `Flag X on ${finger}: RRC ${rrc} is URC ${urc} + 3 or more`}
               </p>
             ) : null}
 
@@ -850,7 +850,7 @@ export function ProcessScanModal({
                       key={item}
                       type="button"
                       className={`process-scan-qc-btn process-scan-qc-left${finger === item ? ' is-active' : ''}${fingerFilled(item) ? ' is-filled' : ''}${fingerFlagged(item) ? ' is-flagged' : ''}`}
-                      title={fingerFlagged(item) ? 'Flag X: RRC is more than URC + 3' : undefined}
+                      title={fingerFlagged(item) ? 'Flag X: RRC is URC + 3 or more' : undefined}
                       onClick={() => selectFinger(item)}
                     >
                       {item}
@@ -863,7 +863,7 @@ export function ProcessScanModal({
                       key={item}
                       type="button"
                       className={`process-scan-qc-btn process-scan-qc-right${finger === item ? ' is-active' : ''}${fingerFilled(item) ? ' is-filled' : ''}${fingerFlagged(item) ? ' is-flagged' : ''}`}
-                      title={fingerFlagged(item) ? 'Flag X: RRC is more than URC + 3' : undefined}
+                      title={fingerFlagged(item) ? 'Flag X: RRC is URC + 3 or more' : undefined}
                       onClick={() => selectFinger(item)}
                     >
                       {item}
@@ -1025,7 +1025,7 @@ export function ProcessScanModal({
                 </>
               ) : (
                 <p className="reports-delete-warning">
-                  RRC is more than URC + 3 on <strong>{flaggedFingers.join(', ')}</strong>.{' '}
+                  RRC is URC + 3 or more on <strong>{flaggedFingers.join(', ')}</strong>.{' '}
                   {isReview
                     ? 'Moving to Download confirms Flag X: this client must have CAS support before counselling.'
                     : 'This scan will be marked Flag X and go to Review for H.O confirmation.'}{' '}
