@@ -90,6 +90,13 @@ export async function getPendingTopUps(signal?: AbortSignal) {
   );
 }
 
+/** GET /api/admin/topups/history — Super Admin: verified, rejected and declined top-ups */
+export async function getTopUpHistory(signal?: AbortSignal) {
+  return apiClient<{ requests: import('../notificationTypes').AdminTopUpRequest[] }>('/api/admin/topups/history', {
+    signal,
+  });
+}
+
 /** POST /api/admin/topups/{id}/approve */
 export async function approveTopUp(entryId: number, signal?: AbortSignal) {
   return apiClient<{ message: string; id: number }>(`/api/admin/topups/${entryId}/approve`, {
