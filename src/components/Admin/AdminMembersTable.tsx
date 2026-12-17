@@ -72,7 +72,7 @@ export function AdminMembersTable({
                     {member.registration_report_id ? (
                       <ProtectedFileButton
                         path={registrationReportPath(member.registration_report_id)}
-                        label={member.uid ? `UID ${member.uid}` : 'Registration report'}
+                        label="GBP Report"
                         className="scans-action-btn admin-inline-file-btn"
                       />
                     ) : null}

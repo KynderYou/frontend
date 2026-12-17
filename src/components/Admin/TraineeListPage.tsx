@@ -171,7 +171,7 @@ export function TraineeListPage({ onOpenMobileMenu, onOpenProfile, onNavigate, r
                       {!readOnly && row.report_id ? (
                         <ProtectedFileButton
                           path={registrationReportPath(row.report_id)}
-                          label="Registration report"
+                          label="GBP Report"
                           className="scans-action-btn admin-inline-file-btn"
                         />
                       ) : null}

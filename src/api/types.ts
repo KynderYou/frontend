@@ -93,6 +93,8 @@ export type MemberProfile = {
   remarks: string;
   gpay_details?: string;
   avatar_url: string | null;
+  /** Their own GBP report, when one is on file. */
+  registration_report_id?: number | null;
 };
 
 export type ProfileUpdatePayload = {
