@@ -11,6 +11,7 @@ export type RegisterRequest = {
   state: string;
   pincode: string;
   qualification: string;
+  is_psychologist: boolean;
 };
 
 export type Registration = {
@@ -25,6 +26,7 @@ export type Registration = {
   email: string;
   address: string;
   qualification: string;
+  is_psychologist?: boolean | null;
   /** Their uploaded report: GET /api/admin/registration-reports/{id}. */
   report_id: number | null;
   registered_at: string;
@@ -42,7 +44,7 @@ export type ApproveRegistrationRequest = {
 /** Multipart: the details plus their report (PDF or photo), saved in the database. */
 export async function registerAccount(body: RegisterRequest, report: File): Promise<{ message: string; login_email: string }> {
   const form = new FormData();
-  Object.entries(body).forEach(([key, value]) => form.append(key, value));
+  Object.entries(body).forEach(([key, value]) => form.append(key, String(value)));
   form.append('report', report, report.name);
   return apiUpload('/api/auth/register', form, { method: 'POST', timeoutMs: 60_000 });
 }

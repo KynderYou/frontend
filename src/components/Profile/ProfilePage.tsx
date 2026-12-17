@@ -190,10 +190,18 @@ type DetailSectionProps = {
 
 function DetailSection({ title, children, onOpen, empty, emptyDescription }: DetailSectionProps) {
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       className="dash-card profile-tile"
       onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen?.();
+        }
+      }}
       style={{
         textAlign: 'left',
         cursor: 'pointer',
@@ -235,7 +243,7 @@ function DetailSection({ title, children, onOpen, empty, emptyDescription }: Det
           children
         )}
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -449,8 +457,8 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
   const personalFields = (
     <>
       <DetailField label="Name" value={profile.name || '-'} />
-      <DetailField label="Mobile 1" value={profile.mobile_1 || '-'} />
-      {profile.mobile_2 ? <DetailField label="Mobile 2" value={profile.mobile_2} /> : null}
+      <DetailField label="Primary mobile" value={profile.mobile_1 || '-'} />
+      {profile.mobile_2 ? <DetailField label="Alternative mobile" value={profile.mobile_2} /> : null}
       <DetailField label="Date of Birth" value={formatDate(profile.dob)} />
       <DetailField label="Country" value={profile.country || '-'} />
       <DetailField label="City" value={profile.city || '-'} />
@@ -476,8 +484,26 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
 
   const professionalFields = (
     <>
-      <DetailField label="UID" value={profile.uid || '-'} />
-      <DetailField label="Services" value={profile.services || '-'} />
+      <DetailField
+        label="UID"
+        value={
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            {profile.uid || '-'}
+            {profile.registration_report_id ? (
+              <ProtectedFileButton
+                path={registrationReportPath(profile.registration_report_id)}
+                className="scans-action-btn admin-inline-file-btn"
+                style={{ marginTop: 0 }}
+              />
+            ) : null}
+          </span>
+        }
+      />
+      <DetailField
+        label="Psychologist"
+        value={profile.is_psychologist == null ? '-' : profile.is_psychologist ? 'Yes' : 'No'}
+      />
+      <DetailField label="My Bio" value={profile.services || '-'} />
       <DetailField
         label="Availability"
         value={
@@ -565,6 +591,8 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
     [profile.doj, profile.mas_type, profile.expiry_date, profile.billing].every(isBlank) && profile.op_bal == null;
 
   const professionalEmpty =
+    !profile.registration_report_id &&
+    profile.is_psychologist == null &&
     isBlank(profile.uid) &&
     isBlank(profile.services) &&
     isBlank(profile.availability) &&
@@ -752,13 +780,6 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
             >
               Change password
             </button>
-            {profile.registration_report_id ? (
-              <ProtectedFileButton
-                path={registrationReportPath(profile.registration_report_id)}
-                className="btn-pill-secondary"
-                style={{ height: buttonTokens.height.sm, padding: buttonTokens.padding.sm, fontSize: 13 }}
-              />
-            ) : null}
           </div>
         </div>
       </div>

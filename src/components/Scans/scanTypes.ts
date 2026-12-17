@@ -50,4 +50,5 @@ export type ScanRecord = {
   images?: ScanImage[];
   /** Trainee who uploaded on the mentor's behalf */
   uploadedBy?: string;
+  duplicateOf?: string;
 };

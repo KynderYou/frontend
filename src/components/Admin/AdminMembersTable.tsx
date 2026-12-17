@@ -23,6 +23,7 @@ type AdminMembersTableProps = {
   rowOffset?: number;
   onEdit: (member: AdminMemberApi) => void;
   onDelete: (member: AdminMemberApi) => void;
+  emptyText?: string;
 };
 
 export function AdminMembersTable({
@@ -31,6 +32,7 @@ export function AdminMembersTable({
   rowOffset = 0,
   onEdit,
   onDelete,
+  emptyText = 'No accounts yet',
 }: AdminMembersTableProps) {
   const viewerIsSuperAdmin = isSuperAdminRole(useCurrentMember()?.role);
   return (
@@ -53,6 +55,7 @@ export function AdminMembersTable({
               <th>Type</th>
               <th>Subscription</th>
               <th>Mentor</th>
+              <th>Top-up admin</th>
               <th>Billing</th>
               <th>Address</th>
               <th>Created</th>
@@ -87,6 +90,9 @@ export function AdminMembersTable({
                   <td data-label="Type">{member.mla_type || '-'}</td>
                   <td data-label="Subscription">{member.mas_type || '-'}</td>
                   <td data-label="Mentor">{member.mentored_by || '-'}</td>
+                  <td data-label="Top-up admin">
+                    {member.topup_admin || <span className="scans-table-meta" style={{ marginTop: 0 }}>Not assigned</span>}
+                  </td>
                   <td data-label="Billing">{member.billing || '-'}</td>
                   <td data-label="Address">
                     <span className="admin-address-cell" title={member.address || undefined}>
@@ -122,7 +128,7 @@ export function AdminMembersTable({
 
         {rows.length === 0 && (
           <div className="reports-empty">
-            <p className="reports-empty-title">No accounts yet</p>
+            <p className="reports-empty-title">{emptyText}</p>
           </div>
         )}
       </div>
