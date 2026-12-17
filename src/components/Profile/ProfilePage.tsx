@@ -531,16 +531,6 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
         }
       />
       <DetailField
-        label="MRP Visibility"
-        value={
-          <Pill
-            label={profile.mrp || 'Show'}
-            color={profile.mrp === 'Hide' ? theme['text-muted'] : theme.success}
-            bg={profile.mrp === 'Hide' ? theme['bg-muted'] : theme['success-bg']}
-          />
-        }
-      />
-      <DetailField
         label="Branding"
         value={
           profile.branding ? (
@@ -600,7 +590,7 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
 
   const visibilityEmpty =
     !profile.certified &&
-    [profile.mrp, profile.branding, profile.mis_training, profile.mentored_by, profile.admin_by, profile.remarks].every(isBlank);
+    [profile.branding, profile.mis_training, profile.mentored_by, profile.admin_by, profile.remarks].every(isBlank);
 
   const liteContent: Record<string, React.ReactNode> = {
     'Personal Details': personalFields,

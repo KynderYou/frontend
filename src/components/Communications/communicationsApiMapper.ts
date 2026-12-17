@@ -19,6 +19,7 @@ export function mapCommunication(item: CommunicationApi): Communication {
     author: item.author,
     authorInitials: item.author_initials,
     authorRole: item.author_role ?? null,
+    authorId: item.author_id ?? null,
     createdAt: item.created_at,
     createdAtMs: item.created_at_ms,
     audienceMode: item.audience_mode as AudienceMode,

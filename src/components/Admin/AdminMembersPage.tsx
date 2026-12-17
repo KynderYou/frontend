@@ -224,7 +224,7 @@ export function AdminMembersPage({ onOpenMobileMenu, onOpenProfile, onNavigate }
         <span className="ledger-filter-status">
           {filtering ? `${filtered.length} of ${members.length} associates` : `${members.length} associates`}
         </span>
-        <div className="ledger-filter-controls">
+        <div className="ledger-filter-controls admin-filter-controls">
           <input
             type="search"
             className="form-input admin-filter-search"

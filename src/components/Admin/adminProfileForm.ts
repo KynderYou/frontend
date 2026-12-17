@@ -24,7 +24,6 @@ export type RightsTierOption = {
 };
 
 export type AdminVisibilityFormState = {
-  mrp: 'Show' | 'Hide';
   branding: string;
   misTraining: string;
   adminById: string;
@@ -116,7 +115,6 @@ export function memberToMembershipForm(member: AdminMemberApi): AdminMembershipF
 
 export function memberToVisibilityForm(member: AdminMemberApi): AdminVisibilityFormState {
   return {
-    mrp: member.mrp === 'Hide' ? 'Hide' : 'Show',
     branding: member.branding ?? '',
     misTraining: member.mis_training ?? '',
     adminById: member.admin_by_id ? String(member.admin_by_id) : '',
@@ -173,7 +171,6 @@ export function editMembershipFormToPayload(form: AdminEditFormState): AdminMemb
 
 export function visibilityFormToPayload(form: AdminVisibilityFormState): AdminVisibilityFieldsPayload {
   return {
-    mrp: form.mrp,
     branding: form.branding.trim() || undefined,
     mis_training: form.misTraining.trim() || undefined,
     admin_by_id: form.adminById ? Number(form.adminById) : undefined,

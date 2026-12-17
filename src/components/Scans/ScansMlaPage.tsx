@@ -341,7 +341,8 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
     const requestId = ++consentRequestId.current;
     setConsentChecking(true);
     setConsentFile(next);
-    setConsentViewerOpen(true);
+    // Preview the card, unless that would cover a scan-package problem the user needs to see.
+    setConsentViewerOpen(!(file && !extractOk));
     setConsentPreviewUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev);
       return URL.createObjectURL(next);

@@ -5,6 +5,7 @@ import {
   getCommGroups,
   getCommMembers,
   getCommunicationsNotices,
+  getNoticeActivity,
   publishCommunication as publishCommunicationApi,
   replyToCommunication as replyToCommunicationApi,
   voteOnPoll as voteOnPollApi,
@@ -39,6 +40,8 @@ import {
   type Communication,
 } from './communicationsData';
 import { isAdminRole } from '../../utils/roles';
+import { useCurrentMember } from '../Auth/MemberContext';
+import type { NoticeActivityApi } from '../../api/types';
 
 const theme = colors.light;
 
@@ -64,6 +67,10 @@ export function CommunicationsPage({
   const { showSuccess, showError } = useToast();
   const canPublish = isAdminRole(memberRole) || memberRole === 'Mentor';
   const isMentor = memberRole === 'Mentor';
+  const currentMember = useCurrentMember();
+  // Admins and a notice's sender see who it reached: seen, replied, voted, and who hasn't opened it.
+  const canTrack = (item: Communication) =>
+    isAdminRole(memberRole) || (item.authorId != null && item.authorId === currentMember?.mid);
   const [groups, setGroups] = useState<CommGroup[]>([]);
   const [communications, setCommunications] = useState<Communication[]>([]);
   const [members, setMembers] = useState<CommMember[]>([]);
@@ -733,6 +740,7 @@ export function CommunicationsPage({
                 onReply={handleReply}
                 onVote={handleVote}
                 onOpenSeenBy={() => setSeenModalItem(selected)}
+                canTrack={canTrack(selected)}
               />
             )}
           </div>
@@ -740,7 +748,7 @@ export function CommunicationsPage({
       )}
 
       {seenModalItem && (
-        <SeenByModal item={seenModalItem} onClose={() => setSeenModalItem(null)} />
+        <SeenByModal item={seenModalItem} detailed={canTrack(seenModalItem)} onClose={() => setSeenModalItem(null)} />
       )}
     </section>
   );
@@ -909,6 +917,7 @@ function ThreadPanel({
   onReply,
   onVote,
   onOpenSeenBy,
+  canTrack = false,
 }: {
   item: Communication;
   replyDraft: string;
@@ -917,6 +926,7 @@ function ThreadPanel({
   onReply: () => void;
   onVote: (optionId: string) => void;
   onOpenSeenBy: () => void;
+  canTrack?: boolean;
 }) {
   const totalVotes = pollTotalVotes(item.poll);
   const replies = sortCommunicationReplies(item.replies);
@@ -941,9 +951,9 @@ function ThreadPanel({
           <span className="comm-sent-item-dot" aria-hidden="true">
             ·
           </span>
-          {item.seenCount > 0 ? (
+          {item.seenCount > 0 || canTrack ? (
             <button type="button" className="comm-seen-link" onClick={onOpenSeenBy}>
-              Seen {item.seenCount}
+              {canTrack ? `Seen ${item.seenCount} · who read it` : `Seen ${item.seenCount}`}
             </button>
           ) : (
             <span>Seen 0</span>
@@ -1065,7 +1075,75 @@ function ThreadPanel({
   );
 }
 
-function SeenByModal({ item, onClose }: { item: Communication; onClose: () => void }) {
+function SeenByModal({ item, detailed, onClose }: { item: Communication; detailed: boolean; onClose: () => void }) {
+  const [activity, setActivity] = useState<NoticeActivityApi | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!detailed) return;
+    const controller = new AbortController();
+    getNoticeActivity(Number(item.id), controller.signal)
+      .then(setActivity)
+      .catch(() => {
+        if (!controller.signal.aborted) setError('Unable to load who read this notice.');
+      });
+    return () => controller.abort();
+  }, [detailed, item.id]);
+
+  if (detailed) {
+    return (
+      <CommOverlay
+        title={activity ? `Seen by ${activity.seen} of ${activity.total}` : 'Who read this notice'}
+        subtitle={item.title}
+        onClose={onClose}
+      >
+        {error ? <p className="comm-seen-empty">{error}</p> : null}
+        {!activity && !error ? <p className="comm-seen-empty">Loading…</p> : null}
+        {activity ? (
+          <>
+            <div className="comm-activity-summary">
+              <span className="comm-activity-stat is-seen">Seen {activity.seen}</span>
+              <span className="comm-activity-stat is-unseen">Not seen {activity.total - activity.seen}</span>
+              <span className="comm-activity-stat">Replied {activity.replied}</span>
+              {activity.has_poll ? <span className="comm-activity-stat">Voted {activity.voted}</span> : null}
+            </div>
+            {activity.recipients.length === 0 ? (
+              <p className="comm-seen-empty">This notice has no recipients.</p>
+            ) : (
+              <ul className="comm-seen-list">
+                {activity.recipients.map((r) => (
+                  <li key={r.member_id} className={`comm-seen-row${r.seen_at ? '' : ' is-unseen'}`}>
+                    <span className="comm-seen-avatar" aria-hidden="true">
+                      {initialsOf(r.name)}
+                    </span>
+                    <div className="comm-seen-info">
+                      <span className="comm-seen-name">{r.name}</span>
+                      <span className="comm-seen-dot" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="comm-seen-role">{r.role}</span>
+                      {r.reply_count > 0 || r.poll_choice ? (
+                        <span className="comm-activity-tags">
+                          {r.reply_count > 0 ? (
+                            <span className="comm-activity-tag" title={r.last_reply_at ? `Last reply ${r.last_reply_at}` : undefined}>
+                              Replied{r.reply_count > 1 ? ` ×${r.reply_count}` : ''}
+                            </span>
+                          ) : null}
+                          {r.poll_choice ? <span className="comm-activity-tag">Voted: {r.poll_choice}</span> : null}
+                        </span>
+                      ) : null}
+                    </div>
+                    <time className="comm-seen-time">{r.seen_at || 'Not seen yet'}</time>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : null}
+      </CommOverlay>
+    );
+  }
+
   const viewers = [...item.viewers].sort((a, b) => b.seenAt.localeCompare(a.seenAt));
 
   return (
@@ -1097,6 +1175,15 @@ function SeenByModal({ item, onClose }: { item: Communication; onClose: () => vo
       )}
     </CommOverlay>
   );
+}
+
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
 }
 
 function SeverityPill({ severity }: { severity: SeverityLevel }) {

@@ -357,6 +357,7 @@ export type CommunicationApi = {
   author: string;
   author_initials: string;
   author_role?: string | null;
+  author_id?: number | null;
   created_at: string;
   created_at_ms: number;
   audience_mode: string;
@@ -701,6 +702,9 @@ export type AdminMemberApi = {
   is_psychologist?: boolean | null;
   /** Admin their top-ups go through (from admin_by_id). */
   topup_admin?: string;
+  /** Super Admin only: last sign-in and last activity (IST), blank = never. */
+  last_login_at?: string;
+  last_active_at?: string;
   competency_expiry?: string | null;
   /** Courier address: street, city, state - pincode. */
   address?: string;
@@ -950,4 +954,24 @@ export type CasRowApi = {
 export type CasStateApi = {
   rows: CasRowApi[];
   can_debit: boolean;
+};
+
+/** GET /api/communications/{id}/activity — per recipient: seen, replies, poll vote (admins / the sender). */
+export type NoticeActivityApi = {
+  notice_id: number;
+  title: string;
+  has_poll: boolean;
+  total: number;
+  seen: number;
+  replied: number;
+  voted: number;
+  recipients: {
+    member_id: number;
+    name: string;
+    role: string;
+    seen_at: string;
+    reply_count: number;
+    last_reply_at: string;
+    poll_choice: string;
+  }[];
 };

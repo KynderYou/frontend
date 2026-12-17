@@ -1,5 +1,6 @@
 import { apiClient } from '../client';
 import type {
+  NoticeActivityApi,
   CommGroupApi,
   CommMemberApi,
   CommunicationApi,
@@ -42,6 +43,11 @@ export async function replyToCommunication(
 /** POST /api/communications/{id}/read */
 export async function markCommunicationRead(messageId: number): Promise<CommunicationApi> {
   return apiClient<CommunicationApi>(`/api/communications/${messageId}/read`, { method: 'POST' });
+}
+
+/** GET /api/communications/{id}/activity — who it went to and who has seen / replied / voted */
+export async function getNoticeActivity(messageId: number, signal?: AbortSignal): Promise<NoticeActivityApi> {
+  return apiClient<NoticeActivityApi>(`/api/communications/${messageId}/activity`, { signal });
 }
 
 /** POST /api/communications/{id}/poll-vote */
