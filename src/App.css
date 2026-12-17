@@ -7043,9 +7043,76 @@ div.mentor-picker-row {
   color: #6b7280;
 }
 
+.cab-recorder-hint {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+/* Upload option: same card as the recorder; the whole card opens the file picker. */
+.cab-upload {
+  position: relative;
+  cursor: pointer;
+}
+
+.cab-upload input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.cab-upload:hover .cab-recorder-btn {
+  background: #fbdcea;
+}
+
+.cab-upload:has(input:focus-visible) {
+  outline: 2px solid var(--color-primary, #e0247f);
+  outline-offset: 2px;
+}
+
+.cab-upload.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cab-recorder-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9aa0a6;
+}
+
+.cab-recorder-or::before,
+.cab-recorder-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #eceef1;
+}
+
+.cab-recorder-ready {
+  margin-top: 16px;
+}
+
+.cab-recorder-ready-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2b8a3e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .cab-recorder-preview {
   width: 100%;
-  margin-top: 14px;
+  margin-top: 8px;
 }
 
 .cab-recorder-error {
