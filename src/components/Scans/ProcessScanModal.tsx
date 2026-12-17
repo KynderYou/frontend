@@ -8,6 +8,7 @@ import {
 } from './fingerprintPatterns';
 import { buildFingerViewIndex, findFingerViewImage, type FingerViewTab } from './scanImages';
 import type { ScanImage } from './scanTypes';
+import type { ProcessDraftFinger } from '../../api/types';
 
 const LEFT_FINGERS = ['L1', 'L2', 'L3', 'L4', 'L5'] as const;
 const RIGHT_FINGERS = ['R1', 'R2', 'R3', 'R4', 'R5'] as const;
@@ -41,6 +42,8 @@ export type ProcessScanRecord = {
   lfo?: number;
   flaggedX?: boolean;
   initialFingers?: ScanFingerPayload[];
+  /** Process values typed earlier and autosaved; they take priority over initialFingers. */
+  draft?: ProcessDraftFinger[] | null;
 };
 
 /** Pattern / ridge-count payload returned from the fingerprint modal. */
@@ -68,6 +71,8 @@ type ProcessScanModalProps = {
   onReview?: (payload: ProcessScanPayload) => void;
   onConfirmFlag?: (payload: ProcessScanPayload) => void;
   onRejectReview?: (payload: ProcessScanPayload, reason: string) => void;
+  /** Process only: called (debounced) with every finger typed so far, to autosave the draft. */
+  onDraftChange?: (fingers: ProcessDraftFinger[]) => void;
 };
 
 type PendingConfirm = { kind: 'reject' } | { kind: 'flag'; proceed: () => void };
@@ -164,6 +169,9 @@ function initialFingerMap(record: ProcessScanRecord): Record<string, FingerEntry
       rrc: String(item.rrc ?? 0),
       lfo: String(item.lfo ?? 0),
     };
+  }
+  for (const item of record.draft ?? []) {
+    map[item.finger] = { main: normalizeMainPattern(item.main), sub: item.sub, urc: item.urc, rrc: item.rrc, lfo: item.lfo };
   }
   if (Object.keys(map).length === 0 && (record.defaultPattern || record.defaultSubPattern)) {
     map.L1 = {
@@ -448,6 +456,7 @@ export function ProcessScanModal({
   onReview,
   onConfirmFlag,
   onRejectReview,
+  onDraftChange,
 }: ProcessScanModalProps) {
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -479,13 +488,16 @@ export function ProcessScanModal({
   }, [open, onClose, pendingConfirm]);
 
   const scanKey = record?.scanId ?? null;
+  // Which scan the finger state was last seeded for; autosave waits for it so it never saves another scan's values.
+  const seededRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!open || !record || !scanKey) return;
     const seeded = initialFingerMap(record);
     // Preprocess stores ridge defaults as 0 — clear those so green only appears after real URC/RRC are entered.
     if (mode !== 'preprocess') {
-      for (const fingerId of Object.keys(seeded)) {
+      const drafted = new Set((record.draft ?? []).map((item) => item.finger));
+      for (const fingerId of Object.keys(seeded).filter((id) => !drafted.has(id))) {
         const entry = seeded[fingerId];
         if (entry.urc === '0' && entry.rrc === '0') {
           seeded[fingerId] = { ...entry, urc: '', rrc: '', lfo: '' };
@@ -507,7 +519,19 @@ export function ProcessScanModal({
     setUrc(startEntry.urc);
     setRrc(startEntry.rrc);
     setLfo(startEntry.lfo);
+    seededRef.current = scanKey;
   }, [open, scanKey, mode, record]);
+
+  // Autosave what is typed in Process, so closing midway loses nothing.
+  useEffect(() => {
+    if (!open || mode !== 'process' || !onDraftChange || seededRef.current !== scanKey) return;
+    const entries = { ...fingerEntries, [finger]: { main: mainPattern, sub: subPattern, urc, rrc, lfo } };
+    const fingers = Object.entries(entries)
+      .filter(([, e]) => e.main || e.sub || e.urc || e.rrc)
+      .map(([id, e]) => ({ finger: id, main: e.main, sub: e.sub, urc: e.urc, rrc: e.rrc, lfo: e.lfo }));
+    const timer = setTimeout(() => onDraftChange(fingers), 800);
+    return () => clearTimeout(timer);
+  }, [open, mode, onDraftChange, scanKey, fingerEntries, finger, mainPattern, subPattern, urc, rrc, lfo]);
 
   const subPatternOptions = useMemo(() => subPatternsForMain(mainPattern), [mainPattern]);
   const imageIndex = useMemo(() => buildFingerViewIndex(images ?? []), [images]);

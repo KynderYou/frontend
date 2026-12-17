@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LuTrash2 } from 'react-icons/lu';
 import {
+  claimHoScan,
   downloadHoScanExcel,
   getHoScanDetail,
   getHoScanExcelData,
@@ -9,6 +10,7 @@ import {
   hoScanAction,
   isApiError,
   resolveHoScanImages,
+  saveHoScanDraft,
   uploadHoScanReport,
   VIEW_DATA_UNTIL,
 } from '../../api';
@@ -26,7 +28,8 @@ import { ScansMlaPage } from './ScansMlaPage';
 import { hoScanListToRecords, type HoScanRecord, type HoSectionId } from './hoScanApiMapper';
 import { ProcessScanModal, type ProcessScanMode, type ProcessScanPayload, type ScanFingerPayload } from './ProcessScanModal';
 import { scanStatusStyles } from './scanStatusStyles';
-import type { HoScanActionPayload } from '../../api/types';
+import type { HoScanActionPayload, ProcessDraftFinger } from '../../api/types';
+import { useCurrentMember } from '../Auth/MemberContext';
 import type { ScanImage } from './scanTypes';
 
 const theme = colors.light;
@@ -107,7 +110,11 @@ function mapApiFingers(
   }));
 }
 
-function toProcessRecord(row: HoScanRecord, initialFingers?: ReturnType<typeof mapApiFingers>) {
+function toProcessRecord(
+  row: HoScanRecord,
+  initialFingers?: ReturnType<typeof mapApiFingers>,
+  draft?: ProcessDraftFinger[] | null,
+) {
   return {
     scanId: row.scanId,
     name: row.name,
@@ -122,6 +129,7 @@ function toProcessRecord(row: HoScanRecord, initialFingers?: ReturnType<typeof m
     lfo: row.lfo,
     flaggedX: row.flaggedX,
     initialFingers,
+    draft,
   };
 }
 
@@ -253,6 +261,11 @@ export function ScansHoPage({
   const [panelFingers, setPanelFingers] = useState<ScanFingerPayload[] | null>(null);
   const [panelImagesLoading, setPanelImagesLoading] = useState(false);
   const [panelMode, setPanelMode] = useState<ProcessScanMode>('process');
+  const [panelDraft, setPanelDraft] = useState<ProcessDraftFinger[] | null>(null);
+  const myId = useCurrentMember()?.mid;
+  /** Another admin opened this Process scan: it is theirs to finish. */
+  const heldByOther = (row: HoScanRecord) =>
+    row.section === 'process' && row.processedById != null && row.processedById !== myId;
 
   useEffect(() => {
     if (!isAdmin && activeSection !== 'preprocess') {
@@ -335,6 +348,7 @@ export function ScansHoPage({
         return null;
       });
       setPanelFingers(null);
+      setPanelDraft(null);
       setPanelImagesLoading(false);
       return;
     }
@@ -344,7 +358,11 @@ export function ScansHoPage({
 
     void (async () => {
       try {
-        const detail = await getHoScanDetail(panelTarget.numericId, controller.signal);
+        // Opening a Process scan claims it for this admin; another admin's scan is refused (409).
+        const detail =
+          panelMode === 'process'
+            ? await claimHoScan(panelTarget.numericId, controller.signal)
+            : await getHoScanDetail(panelTarget.numericId, controller.signal);
         const resolved = await resolveHoScanImages(detail);
         if (controller.signal.aborted) {
           revokeResolvedImages(resolved.scan_images);
@@ -355,14 +373,21 @@ export function ScansHoPage({
           return resolved.scan_images;
         });
         setPanelFingers(mapApiFingers(detail.fingers));
-      } catch {
-        if (!controller.signal.aborted) {
-          setPanelImages((prev) => {
-            revokeResolvedImages(prev);
-            return [];
-          });
-          setPanelFingers([]);
+        setPanelDraft(detail.process_draft ?? null);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        if (isApiError(err) && err.status === 409) {
+          const detail = (err.body as { detail?: unknown } | null)?.detail;
+          showError(typeof detail === 'string' ? detail : 'Another admin is processing this scan.');
+          setPanelTarget(null);
+          void loadScans();
+          return;
         }
+        setPanelImages((prev) => {
+          revokeResolvedImages(prev);
+          return [];
+        });
+        setPanelFingers([]);
       } finally {
         if (!controller.signal.aborted) {
           setPanelImagesLoading(false);
@@ -371,7 +396,17 @@ export function ScansHoPage({
     })();
 
     return () => controller.abort();
-  }, [panelTarget]);
+  }, [panelTarget, panelMode, showError, loadScans]);
+
+  const panelScanId = panelTarget?.numericId;
+  const saveDraft = useCallback(
+    (fingers: ProcessDraftFinger[]) => {
+      if (panelScanId == null) return;
+      // Best effort: a failed autosave is retried with the next change.
+      saveHoScanDraft(panelScanId, fingers).catch(() => {});
+    },
+    [panelScanId],
+  );
 
   const visibleSections = useMemo(() => {
     if (!canProcess) return [] as HoSectionId[];
@@ -381,7 +416,7 @@ export function ScansHoPage({
       : (['preprocess'] as HoSectionId[]);
   }, [isAdmin, canProcess]);
 
-  const canOpenFingerprint =
+  const canOpenSection =
     (!isAdmin && activeSection === 'preprocess') ||
     (isAdmin && (activeSection === 'process' || activeSection === 'review'));
 
@@ -498,14 +533,13 @@ export function ScansHoPage({
   const rowOffset = (listPagination.page - 1) * listPagination.pageSize;
   const meta = sectionMeta[activeSection];
   const showImages = activeSection !== 'process';
-  const showProcessedBy = activeSection !== 'preprocess' && activeSection !== 'process';
-  const showPreprocessedBy = activeSection === 'process';
+  const showProcessedBy = activeSection !== 'preprocess';
 
   const showFlagColumn = isAdmin && activeSection === 'review';
 
   const panelProcessRecord = useMemo(
-    () => (panelTarget ? toProcessRecord(panelTarget, panelFingers ?? undefined) : null),
-    [panelTarget, panelFingers],
+    () => (panelTarget ? toProcessRecord(panelTarget, panelFingers ?? undefined, panelDraft) : null),
+    [panelTarget, panelFingers, panelDraft],
   );
 
   return (
@@ -610,7 +644,6 @@ export function ScansHoPage({
                   <th>Report Type</th>
                   <th>Cost</th>
                   {showImages ? <th className="col-center">Images</th> : null}
-                  {showPreprocessedBy ? <th>Preprocessed By</th> : null}
                   {showProcessedBy ? <th>Processed By</th> : null}
                   {showFlagColumn ? <th className="col-center">Flag</th> : null}
                   <th className="col-center">Status</th>
@@ -629,6 +662,7 @@ export function ScansHoPage({
               <tbody>
                 {listPagination.pageItems.map((row, index) => {
                   const chip = scanStatusStyles(row.status);
+                  const canOpenFingerprint = canOpenSection && !heldByOther(row);
                   return (
                     <tr
                       key={row.id}
@@ -698,7 +732,6 @@ export function ScansHoPage({
                           <span className="ho-scans-image-count">{row.images}</span>
                         </td>
                       ) : null}
-                      {showPreprocessedBy ? <td data-label="Preprocessed By">{row.preprocessedBy ?? '-'}</td> : null}
                       {showProcessedBy ? <td data-label="Processed By">{row.processedBy}</td> : null}
                       {showFlagColumn ? (
                         <td data-label="Flag" className="col-center">
@@ -804,6 +837,7 @@ export function ScansHoPage({
         images={panelImages ?? undefined}
         imagesLoading={panelImagesLoading}
         onClose={() => setPanelTarget(null)}
+        onDraftChange={saveDraft}
         onAccept={(record) => {
           const row = records.find((item) => item.scanId === record.scanId);
           if (row) void runAction(row, 'accept', actionPayloadFromProcess(record));

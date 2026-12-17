@@ -1,7 +1,16 @@
 import { fetchAuthenticatedAsset } from '../assetUrl';
 import { apiClient, apiDownload, apiUpload } from '../client';
 import { isApiError } from '../errors';
-import type { HoScan, HoScanActionPayload, HoScanDetail, MlaScan, MlaScanUpdatePayload, RecycleBinScan, ScanFamily } from '../types';
+import type {
+  HoScan,
+  HoScanActionPayload,
+  HoScanDetail,
+  MlaScan,
+  MlaScanUpdatePayload,
+  ProcessDraftFinger,
+  RecycleBinScan,
+  ScanFamily,
+} from '../types';
 
 /** GET /api/scans/me */
 export async function getMyMlaScans(signal?: AbortSignal): Promise<MlaScan[]> {
@@ -102,6 +111,16 @@ export async function getHoScans(signal?: AbortSignal): Promise<HoScan[]> {
 /** GET /api/scans/ho/{id} — includes fingerprint image URLs */
 export async function getHoScanDetail(scanId: number, signal?: AbortSignal): Promise<HoScanDetail> {
   return apiClient<HoScanDetail>(`/api/scans/ho/${scanId}`, { signal });
+}
+
+/** POST /api/scans/ho/{id}/claim — open a Process scan; it becomes yours (409 when another admin has it). */
+export async function claimHoScan(scanId: number, signal?: AbortSignal): Promise<HoScanDetail> {
+  return apiClient<HoScanDetail>(`/api/scans/ho/${scanId}/claim`, { method: 'POST', signal });
+}
+
+/** PUT /api/scans/ho/{id}/draft — autosave of the Process Scan values typed so far. */
+export async function saveHoScanDraft(scanId: number, fingers: ProcessDraftFinger[]): Promise<void> {
+  await apiClient<void>(`/api/scans/ho/${scanId}/draft`, { method: 'PUT', body: { fingers } });
 }
 
 /** Resolve protected HO scan images to temporary blob URLs for display. */

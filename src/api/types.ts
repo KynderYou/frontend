@@ -267,7 +267,8 @@ export type HoScan = {
   images: number;
   phone?: string;
   processed_by: string;
-  preprocessed_by: string | null;
+  /** The admin who opened the scan in Process; only they can process it. */
+  processed_by_id?: number | null;
   main_pattern: string | null;
   sub_pattern: string | null;
   urc: number | null;
@@ -295,7 +296,11 @@ export type ScanFinger = {
 export type HoScanDetail = HoScan & {
   scan_images: MlaScanImage[];
   fingers?: ScanFinger[];
+  process_draft?: ProcessDraftFinger[] | null;
 };
+
+/** One finger as typed so far in Process Scan (autosaved). */
+export type ProcessDraftFinger = { finger: string; main: string; sub: string; urc: string; rrc: string; lfo: string };
 
 export type RecycleBinScan = HoScan & {
   client_type: string;
