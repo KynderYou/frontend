@@ -113,6 +113,16 @@ const COMPANY_SECTORS: Record<string, CompanySector> = {
       </svg>
     ),
   },
+  report_billing_debit: {
+    label: 'Own report billing',
+    tone: 'blue',
+    icon: (
+      <svg {...SECTOR_ICON_PROPS}>
+        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+        <path d="M14 3v5h5M9 13h6M9 17h4" />
+      </svg>
+    ),
+  },
   cab_payout: {
     label: 'CAS',
     tone: 'pink',
