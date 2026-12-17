@@ -4,10 +4,11 @@ type ProtectedFileButtonProps = {
   path: string;
   label?: string;
   className?: string;
+  style?: React.CSSProperties;
 };
 
 /** Opens a file that needs the sign-in token in a new tab (the tab opens first so popup blockers allow it). */
-export function ProtectedFileButton({ path, label = 'View report', className = 'scans-action-btn' }: ProtectedFileButtonProps) {
+export function ProtectedFileButton({ path, label = 'GBP Report', className = 'scans-action-btn', style }: ProtectedFileButtonProps) {
   const open = async () => {
     const tab = window.open('', '_blank');
     try {
@@ -20,7 +21,7 @@ export function ProtectedFileButton({ path, label = 'View report', className = '
     }
   };
   return (
-    <button type="button" className={className} onClick={() => void open()}>
+    <button type="button" className={className} style={style} onClick={() => void open()}>
       {label}
     </button>
   );

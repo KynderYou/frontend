@@ -4,12 +4,14 @@ import {
   fetchAuthenticatedAsset,
   getCertifications,
   getMyProfile,
+  registrationReportPath,
   uploadAvatar,
 } from '../../api';
 import type { Certification, MemberProfile } from '../../api';
 import { buttonTokens, colors, metricColors, radius, severityTokens, spacing, typography } from '../../styles/theme';
 import { isTraineeLogin, useCurrentMember, useMemberActions } from '../Auth/MemberContext';
 import { EmptyState } from '../common/EmptyState';
+import { ProtectedFileButton } from '../common/ProtectedFileButton';
 import { SkeletonProfileBody } from '../common/Skeleton';
 import { AvatarCropModal } from './AvatarCropModal';
 import { CertificationCard } from './CertificationCard';
@@ -750,6 +752,13 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
             >
               Change password
             </button>
+            {profile.registration_report_id ? (
+              <ProtectedFileButton
+                path={registrationReportPath(profile.registration_report_id)}
+                className="btn-pill-secondary"
+                style={{ height: buttonTokens.height.sm, padding: buttonTokens.padding.sm, fontSize: 13 }}
+              />
+            ) : null}
           </div>
         </div>
       </div>

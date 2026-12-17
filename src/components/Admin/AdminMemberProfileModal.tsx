@@ -247,12 +247,12 @@ export function AdminMemberProfileModal({
                 </label>
                 {personalFields.slice(4).map(renderPersonal)}
                 <div className="form-field admin-form-span-2">
-                  <span className="form-label">Report{form.uid ? ` · UID ${form.uid}` : ''}</span>
+                  <span className="form-label">GBP Report{form.uid ? ` · UID ${form.uid}` : ''}</span>
                   <div className="admin-report-actions">
                     {reportId ? (
                       <ProtectedFileButton
                         path={registrationReportPath(reportId)}
-                        label={form.uid ? `View ${form.uid}` : 'View report'}
+                        label={form.uid ? `View ${form.uid}` : 'GBP Report'}
                         className="btn-pill-secondary"
                       />
                     ) : (
