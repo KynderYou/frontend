@@ -107,7 +107,6 @@ function RidgeInput({
         inputMode="numeric"
         autoComplete="off"
         maxLength={2}
-        placeholder={`${RIDGE_MIN}–${RIDGE_MAX}`}
         value={value}
         onChange={(e) => onChange(ridgeDigits(e.target.value))}
         aria-label={ariaLabel}
@@ -456,6 +455,7 @@ export function ProcessScanModal({
   const [leftView, setLeftView] = useState<FingerViewTab>('L');
   const [rightView, setRightView] = useState<FingerViewTab>('R');
   const [mainPattern, setMainPattern] = useState('');
+  const subPatternRef = useRef<HTMLSelectElement>(null);
   const [subPattern, setSubPattern] = useState('');
   const [fingerEntries, setFingerEntries] = useState<Record<string, FingerEntry>>({});
   const [urc, setUrc] = useState('0');
@@ -755,7 +755,11 @@ export function ProcessScanModal({
                   <select
                     className="form-select"
                     value={mainPattern}
-                    onChange={(e) => setMainPattern(e.target.value)}
+                    onChange={(e) => {
+                      setMainPattern(e.target.value);
+                      // Sub Pattern is disabled until this render lands, so focus it on the next tick.
+                      if (e.target.value) setTimeout(() => subPatternRef.current?.focus());
+                    }}
                   >
                     <option value="">Select</option>
                     {MAIN_FINGERPRINT_PATTERNS.map((item) => (
@@ -778,6 +782,7 @@ export function ProcessScanModal({
               <label className="form-field">
                 <div className="form-select-wrap">
                   <select
+                    ref={subPatternRef}
                     className="form-select"
                     value={subPattern}
                     onChange={(e) => setSubPattern(e.target.value)}
