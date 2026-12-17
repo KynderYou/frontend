@@ -25,6 +25,7 @@ export type MemberNav = {
   review_rewards?: boolean;
   rights_master?: boolean;
   status_master?: boolean;
+  pattern_master?: boolean;
   mis_cab: boolean;
   scans_mla: boolean;
   scans_ho: boolean;
@@ -919,6 +920,9 @@ export type StatusMasterInput = {
   sort_order: number;
   active: boolean;
 };
+
+/** Pattern Master row: FPARS / RESULT the Excel export writes for this sub pattern (null = blank). */
+export type PatternScore = { main_pattern: string; sub_pattern: string; fpars: number | null; result: number | null };
 
 export type StatusMasterList = {
   items: StatusMaster[];
