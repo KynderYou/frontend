@@ -456,6 +456,7 @@ export function ProcessScanModal({
   const [rightView, setRightView] = useState<FingerViewTab>('R');
   const [mainPattern, setMainPattern] = useState('');
   const subPatternRef = useRef<HTMLSelectElement>(null);
+  const ridgeGridRef = useRef<HTMLDivElement>(null);
   const [subPattern, setSubPattern] = useState('');
   const [fingerEntries, setFingerEntries] = useState<Record<string, FingerEntry>>({});
   const [urc, setUrc] = useState('0');
@@ -785,7 +786,17 @@ export function ProcessScanModal({
                     ref={subPatternRef}
                     className="form-select"
                     value={subPattern}
-                    onChange={(e) => setSubPattern(e.target.value)}
+                    onChange={(e) => {
+                      setSubPattern(e.target.value);
+                      // Jump to the first ridge count (URC, or RRC for RLOOP); Tab then moves URC → RRC.
+                      if (e.target.value) {
+                        setTimeout(() => {
+                          const input = ridgeGridRef.current?.querySelector('input');
+                          input?.focus();
+                          input?.select();
+                        });
+                      }
+                    }}
                     disabled={!mainPattern}
                   >
                     <option value="">Select</option>
@@ -807,7 +818,7 @@ export function ProcessScanModal({
             {isPreprocess ? nextFingerButton : null}
 
             {showRidgeFields ? (
-              <div className="process-scan-ridge-grid">
+              <div className="process-scan-ridge-grid" ref={ridgeGridRef}>
                 {rrcOnly ? null : <RidgeInput label="URC" ariaLabel="Ulnar Ridge Count" value={urc} onChange={setUrc} />}
                 {urcOnly ? null : <RidgeInput label="RRC" ariaLabel="Radial Ridge Count" value={rrc} onChange={setRrc} />}
                 {nextFingerButton}
