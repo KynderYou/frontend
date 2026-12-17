@@ -21,7 +21,15 @@ export function ProtectedFileButton({ path, label = 'GBP Report', className = 's
     }
   };
   return (
-    <button type="button" className={className} style={style} onClick={() => void open()}>
+    <button
+      type="button"
+      className={className}
+      style={style}
+      onClick={(e) => {
+        e.stopPropagation(); // inside clickable rows / profile tiles
+        void open();
+      }}
+    >
       {label}
     </button>
   );

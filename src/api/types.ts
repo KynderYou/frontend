@@ -95,6 +95,10 @@ export type MemberProfile = {
   avatar_url: string | null;
   /** Their own GBP report, when one is on file. */
   registration_report_id?: number | null;
+  /** Answered at registration; null = not answered. */
+  is_psychologist?: boolean | null;
+  /** Admins: the payment QR shown to their members in Top up. */
+  payment_qr_url?: string | null;
 };
 
 export type ProfileUpdatePayload = {
@@ -221,6 +225,8 @@ export type MlaScan = {
   images: MlaScanImage[];
   /** Trainee who uploaded on the mentor's behalf */
   uploaded_by?: string | null;
+  /** Earlier scan with the same zip contents: likely uploaded twice by mistake. */
+  duplicate_of?: string | null;
 };
 
 /** A family the uploader has started; details come from its latest scan. */
@@ -583,8 +589,9 @@ export type LedgerData = {
   viewing_member_id?: number | null;
   viewing_name?: string | null;
   viewing_role?: string | null;
-  /** Where this member pays top-ups: their admin's GPay / UPI details. */
+  /** Where this member pays top-ups: their admin's Bank / UPI details and QR. */
   gpay_details?: string;
+  payment_qr_url?: string | null;
 };
 
 export type CompanyLedgerEntryApi = {
@@ -691,6 +698,9 @@ export type AdminMemberApi = {
   admin_by_id?: number | null;
   remarks?: string;
   certified?: boolean;
+  is_psychologist?: boolean | null;
+  /** Admin their top-ups go through (from admin_by_id). */
+  topup_admin?: string;
   competency_expiry?: string | null;
   /** Courier address: street, city, state - pincode. */
   address?: string;

@@ -37,6 +37,7 @@ export function RegisterForm({ onBack }: RegisterFormProps) {
   const [done, setDone] = useState<'registered' | 'already' | null>(null);
   const [report, setReport] = useState<File | null>(null);
   const [qualification, setQualification] = useState('');
+  const [psychologist, setPsychologist] = useState<'yes' | 'no' | ''>('');
 
   const first = (values.first_name ?? '').trim();
   const last = (values.last_name ?? '').trim();
@@ -73,6 +74,10 @@ export function RegisterForm({ onBack }: RegisterFormProps) {
       setError('Enter your professional qualification.');
       return;
     }
+    if (!psychologist) {
+      setError('Tell us whether you are a psychologist.');
+      return;
+    }
     setError('');
     setSaving(true);
     try {
@@ -87,6 +92,7 @@ export function RegisterForm({ onBack }: RegisterFormProps) {
         state: values.state.trim(),
         pincode: values.pincode.trim(),
         qualification: qualification.trim(),
+        is_psychologist: psychologist === 'yes',
       }, report);
       setDone('registered');
     } catch (err) {
@@ -141,7 +147,7 @@ export function RegisterForm({ onBack }: RegisterFormProps) {
           </label>
         ))}
         <div className="auth-field auth-field-wide">
-          <span>Your report *</span>
+          <span>Your GBP Report *</span>
           <label className={`auth-file-pick${report ? ' has-file' : ''}`}>
             <input
               type="file"
@@ -166,6 +172,24 @@ export function RegisterForm({ onBack }: RegisterFormProps) {
             />
           </div>
         </label>
+        <div className="auth-field auth-field-wide" role="radiogroup" aria-label="Are you a psychologist?">
+          <span>Are you a psychologist? *</span>
+          <div className="auth-choice-row">
+            {(['yes', 'no'] as const).map((option) => (
+              <label key={option} className={`auth-choice${psychologist === option ? ' is-selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="is_psychologist"
+                  value={option}
+                  checked={psychologist === option}
+                  onChange={() => setPsychologist(option)}
+                  disabled={saving}
+                />
+                {option === 'yes' ? 'Yes' : 'No'}
+              </label>
+            ))}
+          </div>
+        </div>
       </div>
       <p className="auth-status-copy">You will sign in with this email once H.O approves your registration.</p>
       {error ? (

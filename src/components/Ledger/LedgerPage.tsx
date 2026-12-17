@@ -872,6 +872,7 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
         submitting={topUpSubmitting}
         error={topUpError}
         gpayDetails={data?.gpay_details ?? ''}
+        paymentQrUrl={data?.payment_qr_url ?? null}
       />
       <AddCompanyEntryModal
         key={entryOpen ? `open-${entryKind}` : 'closed'}

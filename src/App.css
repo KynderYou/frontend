@@ -2595,6 +2595,11 @@ div.mentor-picker-row {
   pointer-events: none;
 }
 
+/* The body ignores clicks (the whole tile opens the popup), except its own buttons (GBP Report). */
+.profile-tile-body button {
+  pointer-events: auto;
+}
+
 .profile-tile:hover {
   transform: translateY(-8px) scale(1.015);
   box-shadow: 0 22px 48px rgba(80, 90, 140, 0.18), 0 8px 20px rgba(109, 122, 242, 0.14);
@@ -4026,6 +4031,17 @@ div.mentor-picker-row {
   z-index: 5;
 }
 
+.admin-filter-search {
+  width: 230px;
+  height: 40px;
+}
+
+.admin-filter-select {
+  height: 40px;
+  width: auto;
+  padding-right: 32px;
+}
+
 .ledger-filter-status {
   font-size: 14px;
   font-weight: 600;
@@ -4889,6 +4905,14 @@ div.mentor-picker-row {
 .scans-table-file-link:focus-visible {
   outline: 2px solid var(--color-primary, #6d7af2);
   outline-offset: 2px;
+}
+
+.scan-duplicate-flag {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-warning, #b45309);
 }
 
 .scans-table-meta {
@@ -7652,6 +7676,10 @@ div.mentor-picker-row {
   padding: 36px 32px 32px;
 }
 
+.auth-logo.brand-logos {
+  justify-content: center;
+}
+
 .auth-card--compact .auth-logo {
   width: min(240px, 80%);
   max-height: 64px;
@@ -9551,7 +9579,47 @@ div.mentor-picker-row {
   border: none;
 }
 
-/* Registration report picker: a pill like the inputs, file name left, action right. */
+/* Registration yes/no: two pills the height of the inputs. */
+.auth-choice-row {
+  display: flex;
+  gap: 10px;
+}
+
+.auth-choice {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border: 1px solid var(--color-border, #e9ecef);
+  border-radius: 14px;
+  background: var(--color-bg-surface, #fff);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-secondary, #495057);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.auth-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.auth-choice.is-selected {
+  border-color: var(--color-primary, #e0247f);
+  background: var(--color-primary-soft, #fde7f1);
+  color: var(--color-primary, #e0247f);
+}
+
+.auth-choice:has(input:focus-visible) {
+  outline: 2px solid var(--color-primary, #e0247f);
+  outline-offset: 2px;
+}
+
+/* GBP Report picker: a pill like the inputs, file name left, action right. */
 .auth-file-pick {
   position: relative;
   display: flex;
