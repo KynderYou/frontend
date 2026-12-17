@@ -641,7 +641,7 @@ export function ScansHoPage({
                   <th>Scan Id</th>
                   <th>Name</th>
                   <th>Scan By</th>
-                  <th>Report Type</th>
+                  <th className="col-center">CW</th>
                   <th>Cost</th>
                   {showImages ? <th className="col-center">Images</th> : null}
                   {showProcessedBy ? <th>Processed By</th> : null}
@@ -725,7 +725,7 @@ export function ScansHoPage({
                         ) : null}
                       </td>
                       <td data-label="Scan By">{row.scanBy}</td>
-                      <td data-label="Report Type">{row.reportType}</td>
+                      <td data-label="CW" className="col-center">{row.cw ? 'Yes' : 'No'}</td>
                       <td data-label="Cost">{row.cost}</td>
                       {showImages ? (
                         <td data-label="Images">
