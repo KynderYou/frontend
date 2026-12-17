@@ -399,14 +399,27 @@ export function ScansHoPage({
   }, [panelTarget, panelMode, showError, loadScans]);
 
   const panelScanId = panelTarget?.numericId;
+  const lastSaveRef = useRef<Promise<void>>(Promise.resolve());
   const saveDraft = useCallback(
     (fingers: ProcessDraftFinger[]) => {
       if (panelScanId == null) return;
       // Best effort: a failed autosave is retried with the next change.
-      saveHoScanDraft(panelScanId, fingers).catch(() => {});
+      lastSaveRef.current = saveHoScanDraft(panelScanId, fingers).catch(() => {});
     },
     [panelScanId],
   );
+
+  // After the panel closes (its last draft flushed first), reload so the Process % is current.
+  const hadPanelRef = useRef(false);
+  useEffect(() => {
+    if (panelTarget) {
+      hadPanelRef.current = true;
+      return;
+    }
+    if (!hadPanelRef.current) return;
+    hadPanelRef.current = false;
+    void lastSaveRef.current.then(() => loadScans());
+  }, [panelTarget, loadScans]);
 
   const visibleSections = useMemo(() => {
     if (!canProcess) return [] as HoSectionId[];
@@ -725,7 +738,7 @@ export function ScansHoPage({
                         ) : null}
                       </td>
                       <td data-label="Scan By">{row.scanBy}</td>
-                      <td data-label="CW" className="col-center">{row.cw ? 'Yes' : 'No'}</td>
+                      <td data-label="CW">{row.cw ? 'Yes' : 'No'}</td>
                       <td data-label="Cost">{row.cost}</td>
                       {showImages ? (
                         <td data-label="Images">
@@ -745,8 +758,12 @@ export function ScansHoPage({
                         </td>
                       ) : null}
                       <td data-label="Status">
-                        <span className="scans-status-chip" style={chip}>
-                          {row.status}
+                        <span
+                          className="scans-status-chip"
+                          style={chip}
+                          title={row.processPercent != null ? `${row.processPercent / 10} of 10 fingers entered` : undefined}
+                        >
+                          {row.processPercent != null ? `${row.processPercent}%` : row.status}
                         </span>
                       </td>
 

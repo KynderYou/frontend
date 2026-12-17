@@ -4874,6 +4874,7 @@ div.mentor-picker-row {
 .scans-table td[data-label='Status'],
 .scans-table td[data-label='QC'],
 .scans-table td[data-label='Images'],
+.scans-table td[data-label='CW'],
 .scans-table td[data-label='Action'],
 .scans-table td[data-label='Export'],
 .scans-table td[data-label='Edit'],

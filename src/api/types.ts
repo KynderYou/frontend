@@ -278,6 +278,8 @@ export type HoScan = {
   status: string;
   flagged_x: boolean;
   cw?: boolean;
+  /** Process tab: fingers fully entered out of 10, as 0–100. */
+  process_percent?: number | null;
   billing_percent?: number | null;
   report_debit_amount?: string | null;
   report_billed?: boolean;

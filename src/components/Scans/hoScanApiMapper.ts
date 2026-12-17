@@ -27,6 +27,7 @@ export type HoScanRecord = {
   flaggedX?: boolean;
   /** Customer Waiting (urgent), ticked at upload. */
   cw?: boolean;
+  processPercent?: number;
   billingPercent?: number;
   reportDebitAmount?: string;
   reportBilled?: boolean;
@@ -60,6 +61,7 @@ export function hoScanToRecord(scan: HoScan): HoScanRecord {
     status: scan.status,
     flaggedX: scan.flagged_x,
     cw: Boolean(scan.cw),
+    processPercent: scan.process_percent ?? undefined,
     billingPercent: scan.billing_percent ?? undefined,
     reportDebitAmount: scan.report_debit_amount ?? undefined,
     reportBilled: scan.report_billed ?? undefined,

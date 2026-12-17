@@ -523,15 +523,27 @@ export function ProcessScanModal({
   }, [open, scanKey, mode, record]);
 
   // Autosave what is typed in Process, so closing midway loses nothing.
+  const pendingDraftRef = useRef<ProcessDraftFinger[] | null>(null);
   useEffect(() => {
     if (!open || mode !== 'process' || !onDraftChange || seededRef.current !== scanKey) return;
     const entries = { ...fingerEntries, [finger]: { main: mainPattern, sub: subPattern, urc, rrc, lfo } };
-    const fingers = Object.entries(entries)
+    pendingDraftRef.current = Object.entries(entries)
       .filter(([, e]) => e.main || e.sub || e.urc || e.rrc)
       .map(([id, e]) => ({ finger: id, main: e.main, sub: e.sub, urc: e.urc, rrc: e.rrc, lfo: e.lfo }));
-    const timer = setTimeout(() => onDraftChange(fingers), 800);
+    const timer = setTimeout(() => {
+      if (pendingDraftRef.current) onDraftChange(pendingDraftRef.current);
+      pendingDraftRef.current = null;
+    }, 800);
     return () => clearTimeout(timer);
   }, [open, mode, onDraftChange, scanKey, fingerEntries, finger, mainPattern, subPattern, urc, rrc, lfo]);
+  // Closing the panel saves whatever the debounce had not sent yet.
+  useEffect(() => {
+    if (!open) return;
+    return () => {
+      if (pendingDraftRef.current) onDraftChange?.(pendingDraftRef.current);
+      pendingDraftRef.current = null;
+    };
+  }, [open, scanKey, onDraftChange]);
 
   const subPatternOptions = useMemo(() => subPatternsForMain(mainPattern), [mainPattern]);
   const imageIndex = useMemo(() => buildFingerViewIndex(images ?? []), [images]);
@@ -757,8 +769,7 @@ export function ProcessScanModal({
               </p>
             ) : (
               <p className="process-scan-view-hint">
-                Patterns from preprocess are shown per finger. Edit if needed · enter URC and RRC ({RIDGE_MIN}–
-                {RIDGE_MAX}) for each finger
+                Enter main/sub pattern and URC/RRC ({RIDGE_MIN}–{RIDGE_MAX}) for each finger · saved as you type
               </p>
             )}
 
