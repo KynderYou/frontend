@@ -159,7 +159,20 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
     return () => controller.abort();
   }, [loadState]);
 
-  const selectedMentor = mentors.find((mentor) => mentor.id === selectedMentorId);
+  const selectedMentor =
+    mentors.find((mentor) => mentor.id === selectedMentorId) ?? admins.find((admin) => admin.id === selectedMentorId);
+
+  /** Consultants and MLAs mentored directly by each admin (admins can be picked as Mentored by). */
+  const directMentees = useMemo(() => {
+    const counts = new Map<string, { consultants: number; mlas: number }>();
+    for (const m of members) {
+      const c = counts.get(m.mentorId) ?? { consultants: 0, mlas: 0 };
+      if (m.type === 'Consultant') c.consultants += 1;
+      else c.mlas += 1;
+      counts.set(m.mentorId, c);
+    }
+    return counts;
+  }, [members]);
 
   const groups = useMemo<AdminGroup[]>(() => {
     const byAdmin = new Map<string, MentorRowApi[]>();
@@ -334,7 +347,7 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
                         className="network-admin-toggle"
                         aria-label={`${expanded ? 'Hide' : 'Show'} ${groupName}'s mentors`}
                         aria-expanded={expanded}
-                        disabled={searching || group.mentors.length === 0}
+                        disabled={searching || (group.mentors.length === 0 && !(admin && directMentees.has(String(admin.id))))}
                         onClick={() => toggleGroup(group.key)}
                       >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -345,6 +358,44 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
 
                     {expanded ? (
                       <div className="network-admin-children">
+                        {admin && directMentees.has(String(admin.id))
+                          ? (() => {
+                              const direct = directMentees.get(String(admin.id))!;
+                              const selected = admin.id === selectedMentorId;
+                              return (
+                                <div className={`mentor-picker-row is-nested${selected ? ' is-selected' : ''}`}>
+                                  <button
+                                    type="button"
+                                    className="mentor-picker-main"
+                                    aria-label={`Show ${admin.name}'s own consultants and MLAs`}
+                                    onClick={() => showMentees(admin.id)}
+                                  >
+                                    <span className="mentor-picker-avatar" aria-hidden="true">
+                                      {initials(admin.name)}
+                                    </span>
+                                    <span style={{ minWidth: 0, flex: 1 }}>
+                                      <span className="mentor-picker-name">Mentored by {admin.name}</span>
+                                      <span className="mentor-picker-meta">
+                                        {direct.consultants} consultant{direct.consultants === 1 ? '' : 's'} · {direct.mlas} MLA
+                                        {direct.mlas === 1 ? '' : 's'}
+                                      </span>
+                                    </span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="mentor-picker-arrow"
+                                    aria-label={`Show ${admin.name}'s own consultants and MLAs (${direct.consultants + direct.mlas})`}
+                                    aria-pressed={selected}
+                                    onClick={() => showMentees(admin.id)}
+                                  >
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="m9 6 6 6-6 6" />
+                                    </svg>
+                                  </button>
+                                </div>
+                              );
+                            })()
+                          : null}
                         {group.mentors.map((mentor) => {
                           const selected = mentor.id === selectedMentorId;
                           const menteeCount = mentor.trainee_count + mentor.mla_count;
@@ -389,7 +440,7 @@ export function NetworkPage({ onOpenMobileMenu, onOpenProfile }: NetworkPageProp
                             </div>
                           );
                         })}
-                        {group.mentors.length === 0 ? (
+                        {group.mentors.length === 0 && !directMentees.has(String(admin?.id)) ? (
                           <p className="network-admin-empty">No mentors assigned to this admin yet.</p>
                         ) : null}
                       </div>

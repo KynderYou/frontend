@@ -350,7 +350,7 @@ export function AdminMemberProfileModal({
             </div>
             <AdminMembershipBillingFields
               form={form}
-              mentors={mentors}
+              mentors={mentors.filter((mentor) => mentor.id !== String(member?.id))}
               onChange={(next) => setForm((current) => ({ ...current, ...next }))}
               rightsTiers={rightsTiers}
               mentorRequired={roleNeedsMentor(form.role)}
