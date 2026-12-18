@@ -84,6 +84,8 @@ export type MemberProfile = {
   uid: string;
   services: string;
   availability: string;
+  /** Counseling Audio Support; false = X-report downloads skip the CAS gate. */
+  cas?: boolean;
   certified: boolean;
   cr_date: string | null;
   mrp: string;
@@ -113,7 +115,7 @@ export type ProfileUpdatePayload = {
   address?: string;
   uid?: string;
   services?: string;
-  availability?: string;
+  cas?: boolean;
   gpay_details?: string;
 };
 
