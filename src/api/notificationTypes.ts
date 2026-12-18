@@ -41,4 +41,8 @@ export type AdminTopUpRequest = {
   amount: string;
   submitted_at: string;
   proof_file_id: number | null;
+  /** History only: Verified / Rejected / Declined, and the admin who did it. */
+  status?: string;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
 };

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { colors, radius, shadow, spacing } from '../../styles/theme';
+import { AuthImage } from '../common/AuthImage';
 
 const theme = colors.light;
 
@@ -15,11 +16,13 @@ type TopUpModalProps = {
   onSubmit?: (amount: string, proof: File) => Promise<void>;
   submitting?: boolean;
   error?: string;
-  /** The admin's GPay / UPI details to pay to. */
+  /** The admin's Bank / UPI details to pay to. */
   gpayDetails?: string;
+  /** The admin's payment QR, when they added one. */
+  paymentQrUrl?: string | null;
 };
 
-export function TopUpModal({ open, onClose, onSubmit, submitting = false, error = '', gpayDetails = '' }: TopUpModalProps) {
+export function TopUpModal({ open, onClose, onSubmit, submitting = false, error = '', gpayDetails = '', paymentQrUrl = null }: TopUpModalProps) {
   const [amount, setAmount] = useState('');
   const [proofPreview, setProofPreview] = useState<string | null>(null);
   const [proofName, setProofName] = useState<string | null>(null);
@@ -118,7 +121,16 @@ export function TopUpModal({ open, onClose, onSubmit, submitting = false, error 
           </fieldset>
 
           <div className="form-field">
-            <span className="form-label">Pay by GPay</span>
+            <span className="form-label">Pay by Bank/UPI</span>
+            {paymentQrUrl ? (
+              <div style={{ marginTop: 8, display: 'flex', justifyContent: 'center' }}>
+                <AuthImage
+                  path={paymentQrUrl}
+                  alt="Your admin's payment QR"
+                  style={{ width: 200, height: 200, objectFit: 'contain', borderRadius: radius.lg, background: '#fff', border: `1px solid ${theme.divider}` }}
+                />
+              </div>
+            ) : null}
             <div
               style={{
                 marginTop: 8,
@@ -130,7 +142,7 @@ export function TopUpModal({ open, onClose, onSubmit, submitting = false, error 
                 color: gpayDetails ? theme['text-primary'] : theme['text-muted'],
               }}
             >
-              {gpayDetails || 'Your admin has not added GPay details yet · ask them where to pay.'}
+              {gpayDetails || (paymentQrUrl ? 'Scan the QR above to pay.' : 'Your admin has not added Bank/UPI details yet · ask them where to pay.')}
             </div>
           </div>
 

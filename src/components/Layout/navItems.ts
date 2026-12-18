@@ -18,6 +18,7 @@ import {
   LuPiggyBank,
   LuUserRoundPlus,
   LuTags,
+  LuFingerprint,
 } from 'react-icons/lu';
 import type { MemberNav } from '../../api/types';
 
@@ -103,6 +104,13 @@ export const navItems = [
     Icon: LuBadgeCheck,
     section: 'Admin',
     navKey: 'status_master' as const,
+  },
+  {
+    id: 'admin-pattern-master',
+    label: 'Pattern Master',
+    Icon: LuFingerprint,
+    section: 'Admin',
+    navKey: 'pattern_master' as const,
   },
 ] as const;
 

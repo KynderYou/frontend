@@ -61,7 +61,7 @@ export function RegistrationsPage({ onOpenMobileMenu, onOpenProfile, onNavigate 
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const [regs, mentorRows] = await Promise.all([getRegistrations(signal), getAdminMentors(signal)]);
+      const [regs, mentorRows] = await Promise.all([getRegistrations(signal), getAdminMentors(signal, true)]);
       setRows(regs);
       setMentors(mentorRows.mentors);
     } catch (err) {
@@ -139,7 +139,8 @@ export function RegistrationsPage({ onOpenMobileMenu, onOpenProfile, onNavigate 
                   <th>Name</th>
                   <th>Email (login)</th>
                   <th>Qualification</th>
-                  <th>Report</th>
+                  <th>Psychologist</th>
+                  <th>GBP Report</th>
                   <th>DOB</th>
                   <th>Address</th>
                   <th>Registered</th>
@@ -155,7 +156,8 @@ export function RegistrationsPage({ onOpenMobileMenu, onOpenProfile, onNavigate 
                     </td>
                     <td data-label="Email (login)">{row.login_email}</td>
                     <td data-label="Qualification" style={{ maxWidth: 200, whiteSpace: 'normal' }}>{row.qualification || '-'}</td>
-                    <td data-label="Report">
+                    <td data-label="Psychologist">{row.is_psychologist == null ? '-' : row.is_psychologist ? 'Yes' : 'No'}</td>
+                    <td data-label="GBP Report">
                       {row.report_id ? <ProtectedFileButton path={registrationReportPath(row.report_id)} /> : '-'}
                     </td>
                     <td data-label="DOB">{row.dob ?? '-'}</td>

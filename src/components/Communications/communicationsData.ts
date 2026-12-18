@@ -51,6 +51,7 @@ export type Communication = {
   author: string;
   authorInitials: string;
   authorRole?: string | null;
+  authorId?: number | null;
   createdAt: string;
   createdAtMs: number;
   audienceMode: AudienceMode;

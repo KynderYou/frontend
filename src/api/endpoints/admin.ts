@@ -16,9 +16,9 @@ export async function getAdminMembers(signal?: AbortSignal): Promise<AdminMember
   return apiClient<AdminMembersStateApi>('/api/admin/members', { signal });
 }
 
-/** GET /api/admin/mentors */
-export async function getAdminMentors(signal?: AbortSignal): Promise<AdminMentorsApi> {
-  return apiClient<AdminMentorsApi>('/api/admin/mentors', { signal });
+/** GET /api/admin/mentors — includeAdmins adds Admins (registration approval only). */
+export async function getAdminMentors(signal?: AbortSignal, includeAdmins = false): Promise<AdminMentorsApi> {
+  return apiClient<AdminMentorsApi>(`/api/admin/mentors${includeAdmins ? '?include_admins=true' : ''}`, { signal });
 }
 
 /** PATCH /api/admin/members/{id}/membership */
@@ -88,6 +88,13 @@ export async function getPendingTopUps(signal?: AbortSignal) {
     '/api/admin/topups/pending',
     { signal },
   );
+}
+
+/** GET /api/admin/topups/history — Super Admin: verified, rejected and declined top-ups */
+export async function getTopUpHistory(signal?: AbortSignal) {
+  return apiClient<{ requests: import('../notificationTypes').AdminTopUpRequest[] }>('/api/admin/topups/history', {
+    signal,
+  });
 }
 
 /** POST /api/admin/topups/{id}/approve */

@@ -1375,6 +1375,53 @@
   color: var(--color-primary-hover, #3b5bdb);
 }
 
+.comm-activity-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.comm-activity-stat {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-bg-muted, #f1f3f5);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary, #495057);
+}
+
+.comm-activity-stat.is-seen {
+  background: #ebfbee;
+  color: #2b8a3e;
+}
+
+.comm-activity-stat.is-unseen {
+  background: #fff4e6;
+  color: #d9480f;
+}
+
+.comm-activity-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 6px;
+}
+
+.comm-activity-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-primary-soft, #fde7f1);
+  color: var(--color-primary, #e0247f);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.comm-seen-row.is-unseen .comm-seen-time {
+  color: #d9480f;
+  font-weight: 600;
+}
+
 .comm-seen-empty {
   margin: 0;
   font-size: 14px;
@@ -1714,6 +1761,11 @@ select:not(.form-select):not(.mis-year-filter-select):not([multiple]) {
   font-size: 13px;
   color: var(--color-text-muted, #adb5bd);
   margin-top: 2px;
+  overflow-wrap: anywhere; /* long emails wrap instead of pushing the row wider on phones */
+}
+
+.trainees-person > div:last-child {
+  min-width: 0;
 }
 
 .trainees-status {
@@ -2423,6 +2475,13 @@ div.mentor-picker-row {
     display: none;
   }
 
+  /* Stacked cards: size to the container, not to the widest cell plus row padding. */
+  .mis-data-table,
+  .mis-data-table tbody {
+    display: block;
+    width: 100%;
+  }
+
   .mis-data-table tbody tr {
     display: block;
     padding: 12px 16px;
@@ -2593,6 +2652,11 @@ div.mentor-picker-row {
   flex: 1 1 auto;
   min-height: 0;
   pointer-events: none;
+}
+
+/* The body ignores clicks (the whole tile opens the popup), except its own buttons (GBP Report). */
+.profile-tile-body button {
+  pointer-events: auto;
 }
 
 .profile-tile:hover {
@@ -2833,16 +2897,26 @@ div.mentor-picker-row {
     display: inline-flex !important;
   }
 
+  /* Phones: title left, menu / bell / avatar right on the same row; extra actions wrap below. */
   .page-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .page-title-block {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .page-header-actions {
-    width: 100%;
+    margin-left: auto;
     justify-content: flex-end;
     flex-wrap: wrap;
+    flex-shrink: 1;
+    max-width: 100%;
+    gap: 8px;
   }
 
   .page-title {
@@ -3823,6 +3897,7 @@ div.mentor-picker-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 16px;
+  align-content: start; /* keep rows together when the files column is taller */
   flex: 1;
 }
 
@@ -3924,6 +3999,24 @@ div.mentor-picker-row {
 }
 
 @media (max-width: 640px) {
+  /* Small phones: less frame around every page so content gets the width. */
+  .app-main {
+    padding: 12px 6px 6px;
+  }
+
+  .app-content {
+    padding: 16px 10px 10px;
+  }
+
+  /* The card already pads; the panels inside only separate files from client data. */
+  .scans-upload-panel {
+    padding: 16px 0;
+  }
+
+  .scans-upload-card .scans-card-head {
+    padding: 4px 0 0;
+  }
+
   .scans-card-head {
     flex-direction: column;
     align-items: flex-start;
@@ -3936,6 +4029,9 @@ div.mentor-picker-row {
   .scans-upload-footer {
     flex-direction: column;
     align-items: stretch;
+    /* Inside the padded card on phones: a plain divider + full-width button, no inset grey band. */
+    padding: 14px 0 0;
+    background: none;
   }
 
   .scans-submit-btn {
@@ -4024,6 +4120,49 @@ div.mentor-picker-row {
   margin-bottom: 20px;
   position: relative;
   z-index: 5;
+}
+
+.admin-filter-search {
+  width: 230px;
+  height: 40px;
+}
+
+.admin-filter-select {
+  height: 40px;
+  width: auto;
+  padding-top: 0;
+  padding-bottom: 0; /* 40px tall: the 12px default padding clipped the text */
+  padding-right: 32px;
+}
+
+@media (max-width: 640px) {
+  /* Phones: search on its own row, filters in a tidy two-column grid. */
+  .ledger-filter-controls.admin-filter-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .admin-filter-controls .form-select-wrap {
+    min-width: 0;
+  }
+
+  .admin-filter-controls .admin-filter-search {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .admin-filter-controls .admin-filter-select {
+    width: 100%;
+    min-width: 0;
+    font-size: 13px;
+  }
+
+  .admin-filter-controls .ledger-filter-clear {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
 }
 
 .ledger-filter-status {
@@ -4735,6 +4874,7 @@ div.mentor-picker-row {
 .scans-table td[data-label='Status'],
 .scans-table td[data-label='QC'],
 .scans-table td[data-label='Images'],
+.scans-table td[data-label='CW'],
 .scans-table td[data-label='Action'],
 .scans-table td[data-label='Export'],
 .scans-table td[data-label='Edit'],
@@ -4889,6 +5029,14 @@ div.mentor-picker-row {
 .scans-table-file-link:focus-visible {
   outline: 2px solid var(--color-primary, #6d7af2);
   outline-offset: 2px;
+}
+
+.scan-duplicate-flag {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-warning, #b45309);
 }
 
 .scans-table-meta {
@@ -6022,6 +6170,15 @@ div.mentor-picker-row {
   }
 }
 
+@media (max-width: 640px) {
+  /* Phones: left / centre / right prints share the width (a 140px minimum hid the right side). */
+  .process-scan-body.scan-images-view-body {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 8px 8px 4px;
+    gap: 6px;
+  }
+}
+
 /* Scan images viewer modal — fit viewport, fingerprint-first */
 .modal-panel.process-scan-modal.scan-images-modal {
   width: min(1180px, 100%);
@@ -6319,6 +6476,29 @@ div.mentor-picker-row {
     font-weight: 700;
     color: var(--color-text-muted, #adb5bd);
     flex-shrink: 0;
+  }
+
+  /* Desktop shrinks action columns to 1%; as stacked cards every cell spans the row.
+     Label on the left, every value stacked on the right (name + phone, date + "Modified by"). */
+  .scans-table tbody td[data-label] {
+    width: auto;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0 12px; /* no row gap: the label spans spare rows that must not add height */
+    justify-items: end;
+    align-items: center;
+    text-align: right;
+  }
+
+  .scans-table tbody td[data-label]::before {
+    grid-row: 1 / span 4;
+    justify-self: start;
+    align-self: start;
+  }
+
+  .scans-table tbody td[data-label] > * {
+    grid-column: 2;
+    max-width: 100%;
   }
 
   .scans-table td[data-label='QC'] .scans-action-btn,
@@ -7019,9 +7199,76 @@ div.mentor-picker-row {
   color: #6b7280;
 }
 
+.cab-recorder-hint {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+/* Upload option: same card as the recorder; the whole card opens the file picker. */
+.cab-upload {
+  position: relative;
+  cursor: pointer;
+}
+
+.cab-upload input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.cab-upload:hover .cab-recorder-btn {
+  background: #fbdcea;
+}
+
+.cab-upload:has(input:focus-visible) {
+  outline: 2px solid var(--color-primary, #e0247f);
+  outline-offset: 2px;
+}
+
+.cab-upload.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cab-recorder-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9aa0a6;
+}
+
+.cab-recorder-or::before,
+.cab-recorder-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #eceef1;
+}
+
+.cab-recorder-ready {
+  margin-top: 16px;
+}
+
+.cab-recorder-ready-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2b8a3e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .cab-recorder-preview {
   width: 100%;
-  margin-top: 14px;
+  margin-top: 8px;
 }
 
 .cab-recorder-error {
@@ -7650,6 +7897,10 @@ div.mentor-picker-row {
 .auth-card--compact .auth-form-panel {
   width: 100%;
   padding: 36px 32px 32px;
+}
+
+.auth-logo.brand-logos {
+  justify-content: center;
 }
 
 .auth-card--compact .auth-logo {
@@ -9551,7 +9802,47 @@ div.mentor-picker-row {
   border: none;
 }
 
-/* Registration report picker: a pill like the inputs, file name left, action right. */
+/* Registration yes/no: two pills the height of the inputs. */
+.auth-choice-row {
+  display: flex;
+  gap: 10px;
+}
+
+.auth-choice {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border: 1px solid var(--color-border, #e9ecef);
+  border-radius: 14px;
+  background: var(--color-bg-surface, #fff);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-secondary, #495057);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.auth-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.auth-choice.is-selected {
+  border-color: var(--color-primary, #e0247f);
+  background: var(--color-primary-soft, #fde7f1);
+  color: var(--color-primary, #e0247f);
+}
+
+.auth-choice:has(input:focus-visible) {
+  outline: 2px solid var(--color-primary, #e0247f);
+  outline-offset: 2px;
+}
+
+/* GBP Report picker: a pill like the inputs, file name left, action right. */
 .auth-file-pick {
   position: relative;
   display: flex;

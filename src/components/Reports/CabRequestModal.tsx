@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-/** Mentee asks in up to 5 minutes; the mentor's reply (CAS page) may run 10. */
-export const MENTEE_MAX_SECONDS = 5 * 60;
-export const MENTOR_MAX_SECONDS = 10 * 60;
 
 type RecordLike = { scanId: string; details: { name: string } };
 
 type CabRequestModalProps<T extends RecordLike> = {
   record: T | null;
   onClose: () => void;
-  onSend: (record: T, audio: Blob, filename: string, seconds: number) => Promise<boolean>;
-  maxSeconds?: number;
+  onSend: (record: T, audio: Blob, filename: string) => Promise<boolean>;
   title?: string;
   hint?: string;
   sendLabel?: string;
 };
 
-type Recording = { blob: Blob; url: string; filename: string; seconds: number };
+/** A recorded or uploaded voice note, ready to send. */
+type VoiceNote = { blob: Blob; url: string; filename: string; source: 'recorded' | 'uploaded' };
+
+// Same cap as the API (CAS voice notes have no time limit, only a size limit).
+const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+const AUDIO_ACCEPT = 'audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.webm';
+const AUDIO_EXTENSIONS = /\.(mp3|m4a|aac|ogg|opus|wav|webm)$/i;
 
 function pickMimeType(): string {
   const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
@@ -32,17 +34,16 @@ function clock(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-/** Records a CAS voice note: the MLA asking their mentor for inputs, or the mentor's reply. */
+/** A CAS voice note, recorded here or uploaded as a file: the MLA asking their mentor for inputs, or the mentor's reply. */
 export function CabRequestModal<T extends RecordLike>({
   record,
   onClose,
   onSend,
-  maxSeconds = MENTEE_MAX_SECONDS,
   title = 'Request CAS',
-  hint = 'Share a voice note to your mentor about the client and specific inputs needed for you (not more than 5 mins).',
+  hint = 'Share a voice note to your mentor about the client and specific inputs needed for you.',
   sendLabel = 'Send request',
 }: CabRequestModalProps<T>) {
-  const [recording, setRecording] = useState<Recording | null>(null);
+  const [note, setNote] = useState<VoiceNote | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState('');
@@ -80,8 +81,8 @@ export function CabRequestModal<T extends RecordLike>({
   );
 
   useEffect(() => () => {
-    if (recording) URL.revokeObjectURL(recording.url);
-  }, [recording]);
+    if (note) URL.revokeObjectURL(note.url);
+  }, [note]);
 
   if (!record) return null;
 
@@ -92,7 +93,7 @@ export function CabRequestModal<T extends RecordLike>({
   const start = async () => {
     setError('');
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setError('This browser cannot record audio. Try the latest Chrome, Edge or Safari.');
+      setError('This browser cannot record audio. Upload an audio file instead.');
       return;
     }
     try {
@@ -114,43 +115,54 @@ export function CabRequestModal<T extends RecordLike>({
           setError('Nothing was recorded. Check your microphone and try again.');
           return;
         }
-        setRecording({
-          blob,
-          url: URL.createObjectURL(blob),
-          filename: `cab-${record.scanId}.${extensionFor(type)}`,
-          seconds: Math.min(maxSeconds, Math.round((Date.now() - startedAt) / 1000)),
-        });
+        if (blob.size > MAX_AUDIO_BYTES) {
+          setError('This recording is larger than 25 MB. Record a shorter note or upload a compressed file.');
+          return;
+        }
+        setNote({ blob, url: URL.createObjectURL(blob), filename: `cab-${record.scanId}.${extensionFor(type)}`, source: 'recorded' });
       };
       recorderRef.current = recorder;
-      setRecording(null);
+      setNote(null);
       setSeconds(0);
       recorder.start();
       setIsRecording(true);
-      timerRef.current = window.setInterval(() => {
-        const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-        setSeconds(elapsed);
-        if (elapsed >= maxSeconds && recorder.state === 'recording') recorder.stop();
-      }, 500);
+      timerRef.current = window.setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 500);
     } catch {
       stopTracks();
-      setError('Microphone access was blocked. Allow the microphone for this site and try again.');
+      setError('Microphone access was blocked. Allow the microphone for this site, or upload an audio file.');
     }
   };
 
+  const pickFile = (file: File | undefined) => {
+    if (!file) return;
+    setError('');
+    if (!file.type.startsWith('audio/') && !AUDIO_EXTENSIONS.test(file.name)) {
+      setError('Choose an audio file: MP3, M4A, AAC, OGG, Opus, WAV or WebM.');
+      return;
+    }
+    if (file.size > MAX_AUDIO_BYTES) {
+      setError('Audio must be 25 MB or smaller.');
+      return;
+    }
+    setNote({ blob: file, url: URL.createObjectURL(file), filename: file.name, source: 'uploaded' });
+  };
+
   const send = async () => {
-    if (!recording || sending) return;
+    if (!note || sending) return;
     setSending(true);
-    const ok = await onSend(record, recording.blob, recording.filename, recording.seconds);
+    const ok = await onSend(record, note.blob, note.filename);
     setSending(false);
     if (ok) onClose();
   };
+
+  const busy = sending || isRecording;
 
   return (
     <div
       className="modal-overlay"
       role="presentation"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !sending && !isRecording) onClose();
+        if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
       <div
@@ -169,7 +181,7 @@ export function CabRequestModal<T extends RecordLike>({
               Scan {record.scanId} · {record.details.name || 'Client'}
             </p>
           </div>
-          <button type="button" className="btn-icon" aria-label="Close" onClick={onClose} disabled={sending || isRecording}>
+          <button type="button" className="btn-icon" aria-label="Close" onClick={onClose} disabled={busy}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
@@ -177,13 +189,15 @@ export function CabRequestModal<T extends RecordLike>({
         </div>
 
         <div className="modal-body">
+          <p className="cab-recorder-hint">{hint}</p>
+
           <div className={`cab-recorder${isRecording ? ' is-recording' : ''}`}>
             <button
               type="button"
               className="cab-recorder-btn"
               onClick={() => (isRecording ? stop() : void start())}
               disabled={sending}
-              aria-label={isRecording ? 'Stop recording' : recording ? 'Record again' : 'Start recording'}
+              aria-label={isRecording ? 'Stop recording' : 'Start recording'}
             >
               {isRecording ? (
                 <span className="cab-recorder-stop" aria-hidden="true" />
@@ -195,26 +209,53 @@ export function CabRequestModal<T extends RecordLike>({
               )}
             </button>
             <div className="cab-recorder-copy">
-              <strong>{isRecording ? `Recording… ${clock(seconds)}` : recording ? 'Voice note ready' : 'Tap to record'}</strong>
-              <span>
-                {isRecording
-                  ? `Tap again to stop · up to ${clock(maxSeconds)}`
-                  : recording
-                    ? 'Play it back below, or tap the mic to record again.'
-                    : hint}
-              </span>
+              <strong>{isRecording ? `Recording… ${clock(seconds)}` : 'Record a voice note'}</strong>
+              <span>{isRecording ? 'Tap again to stop.' : 'Tap the mic to start recording.'}</span>
             </div>
           </div>
 
-          {recording && !isRecording ? <audio className="cab-recorder-preview" controls src={recording.url} /> : null}
+          <div className="cab-recorder-or" aria-hidden="true">
+            <span>or</span>
+          </div>
+
+          <label className={`cab-recorder cab-upload${busy ? ' is-disabled' : ''}`}>
+            <input
+              type="file"
+              accept={AUDIO_ACCEPT}
+              disabled={busy}
+              onChange={(e) => {
+                pickFile(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <span className="cab-recorder-btn" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 16V4M7 9l5-5 5 5" />
+                <path d="M5 20h14" />
+              </svg>
+            </span>
+            <span className="cab-recorder-copy">
+              <strong>Upload an audio file</strong>
+              <span>MP3, M4A, WAV, OGG or WebM, up to 25 MB.</span>
+            </span>
+          </label>
+
+          {note && !isRecording ? (
+            <div className="cab-recorder-ready">
+              <span className="cab-recorder-ready-label">
+                {note.source === 'recorded' ? 'Recorded voice note' : note.filename} · ready to send
+              </span>
+              <audio className="cab-recorder-preview" controls src={note.url} />
+            </div>
+          ) : null}
           {error ? <p className="cab-recorder-error">{error}</p> : null}
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn-pill-secondary" onClick={onClose} disabled={sending || isRecording}>
+          <button type="button" className="btn-pill-secondary" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="button" className="btn-pill-primary" onClick={() => void send()} disabled={!recording || isRecording || sending}>
+          <button type="button" className="btn-pill-primary" onClick={() => void send()} disabled={!note || busy}>
             {sending ? 'Sending…' : sendLabel}
           </button>
         </div>

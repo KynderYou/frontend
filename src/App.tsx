@@ -30,6 +30,7 @@ import { AdminTopUpsPage } from './components/Admin/AdminTopUpsPage';
 import { ReviewRewardsPage } from './components/Admin/ReviewRewardsPage';
 import { RightsMasterPage } from './components/Admin/RightsMasterPage';
 import { StatusMasterPage } from './components/Admin/StatusMasterPage';
+import { PatternMasterPage } from './components/Admin/PatternMasterPage';
 import { RegistrationsPage } from './components/Admin/RegistrationsPage';
 import { TraineeListPage } from './components/Admin/TraineeListPage';
 import { NetworkPage } from './components/Network/NetworkPage';
@@ -436,6 +437,11 @@ function App() {
               />
             ) : view === 'admin-status-master' ? (
               <StatusMasterPage
+                onOpenMobileMenu={() => setMobileMenuOpen(true)}
+                onOpenProfile={() => navigate('profile')}
+              />
+            ) : view === 'admin-pattern-master' ? (
+              <PatternMasterPage
                 onOpenMobileMenu={() => setMobileMenuOpen(true)}
                 onOpenProfile={() => navigate('profile')}
               />

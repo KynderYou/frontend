@@ -27,7 +27,7 @@ const theme = colors.light;
 /** Registration details admins can edit (key = API field); `wide` spans two grid columns. */
 const personalFields = [
   { key: 'name', label: 'Name', type: 'text', wide: true },
-  { key: 'phone', label: 'Mobile', type: 'tel', wide: false },
+  { key: 'phone', label: 'Primary mobile', type: 'tel', wide: false },
   { key: 'personal_email', label: 'Personal email', type: 'email', wide: true },
   { key: 'dob', label: 'Date of birth', type: 'date', wide: false },
   { key: 'qualification', label: 'Qualification', type: 'text', wide: true },
@@ -71,6 +71,7 @@ export function AdminMemberProfileModal({
     member ? memberToEditForm(member) : memberToEditForm({} as AdminMemberApi),
   );
   const [personal, setPersonal] = useState<PersonalForm>(() => memberToPersonal(member ?? ({} as AdminMemberApi)));
+  const [psychologist, setPsychologist] = useState<'' | 'yes' | 'no'>('');
   const [reportId, setReportId] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -81,6 +82,7 @@ export function AdminMemberProfileModal({
     if (open && member) {
       setForm(memberToEditForm(member));
       setPersonal(memberToPersonal(member));
+      setPsychologist(member.is_psychologist == null ? '' : member.is_psychologist ? 'yes' : 'no');
       setReportId(member.registration_report_id ?? null);
       setError('');
     }
@@ -164,6 +166,7 @@ export function AdminMemberProfileModal({
         ...visibilityFormToPayload(form),
         ...personal,
         dob: personal.dob || null,
+        ...(psychologist ? { is_psychologist: psychologist === 'yes' } : {}),
       });
       // Single-member responses don't carry the registration report; keep the one we had.
       let saved = { ...visibilityResult.member, registration_report_id: reportId };
@@ -246,13 +249,27 @@ export function AdminMemberProfileModal({
                   />
                 </label>
                 {personalFields.slice(4).map(renderPersonal)}
+                <label className="form-field">
+                  <span className="form-label">Psychologist</span>
+                  <div className="form-select-wrap">
+                    <select
+                      className="form-input form-select"
+                      value={psychologist}
+                      onChange={(e) => setPsychologist(e.target.value as '' | 'yes' | 'no')}
+                    >
+                      {psychologist === '' ? <option value="">Not answered</option> : null}
+                      <option value="yes">Yes</option>
+                      <option value="no">No</option>
+                    </select>
+                  </div>
+                </label>
                 <div className="form-field admin-form-span-2">
-                  <span className="form-label">Report{form.uid ? ` · UID ${form.uid}` : ''}</span>
+                  <span className="form-label">GBP Report{form.uid ? ` · UID ${form.uid}` : ''}</span>
                   <div className="admin-report-actions">
                     {reportId ? (
                       <ProtectedFileButton
                         path={registrationReportPath(reportId)}
-                        label={form.uid ? `View ${form.uid}` : 'View report'}
+                        label={form.uid ? `View ${form.uid}` : 'GBP Report'}
                         className="btn-pill-secondary"
                       />
                     ) : (

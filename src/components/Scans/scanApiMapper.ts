@@ -32,6 +32,7 @@ export function mlaScanToRecord(scan: MlaScan): ScanRecord {
       label: image.label,
     })),
     uploadedBy: scan.uploaded_by ?? undefined,
+    duplicateOf: scan.duplicate_of ?? undefined,
   };
 }
 

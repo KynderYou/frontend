@@ -254,9 +254,9 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   // Mentors debit requested CAS from the CAS page; here the column only shows its state.
   const cabDisabled = (row: ReportRecord) => !canRequestCab(row);
 
-  const handleRequestCab = async (record: ReportRecord, audio: Blob, filename: string, seconds: number) => {
+  const handleRequestCab = async (record: ReportRecord, audio: Blob, filename: string) => {
     try {
-      const res = await requestCabInputs(record.scanId, audio, filename, seconds);
+      const res = await requestCabInputs(record.scanId, audio, filename);
       setRecords((prev) => prev.map((row) => (row.id === record.id ? { ...row, cabRequestedAt: res.requested_at } : row)));
       showSuccess(`Voice note sent. Your mentor will share inputs for scan ${record.scanId}.`);
       void loadReports();

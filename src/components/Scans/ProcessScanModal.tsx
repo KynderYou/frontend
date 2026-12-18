@@ -8,6 +8,7 @@ import {
 } from './fingerprintPatterns';
 import { buildFingerViewIndex, findFingerViewImage, type FingerViewTab } from './scanImages';
 import type { ScanImage } from './scanTypes';
+import type { ProcessDraftFinger } from '../../api/types';
 
 const LEFT_FINGERS = ['L1', 'L2', 'L3', 'L4', 'L5'] as const;
 const RIGHT_FINGERS = ['R1', 'R2', 'R3', 'R4', 'R5'] as const;
@@ -41,6 +42,8 @@ export type ProcessScanRecord = {
   lfo?: number;
   flaggedX?: boolean;
   initialFingers?: ScanFingerPayload[];
+  /** Process values typed earlier and autosaved; they take priority over initialFingers. */
+  draft?: ProcessDraftFinger[] | null;
 };
 
 /** Pattern / ridge-count payload returned from the fingerprint modal. */
@@ -68,6 +71,8 @@ type ProcessScanModalProps = {
   onReview?: (payload: ProcessScanPayload) => void;
   onConfirmFlag?: (payload: ProcessScanPayload) => void;
   onRejectReview?: (payload: ProcessScanPayload, reason: string) => void;
+  /** Process only: called (debounced) with every finger typed so far, to autosave the draft. */
+  onDraftChange?: (fingers: ProcessDraftFinger[]) => void;
 };
 
 type PendingConfirm = { kind: 'reject' } | { kind: 'flag'; proceed: () => void };
@@ -107,7 +112,6 @@ function RidgeInput({
         inputMode="numeric"
         autoComplete="off"
         maxLength={2}
-        placeholder={`${RIDGE_MIN}–${RIDGE_MAX}`}
         value={value}
         onChange={(e) => onChange(ridgeDigits(e.target.value))}
         aria-label={ariaLabel}
@@ -126,12 +130,12 @@ function RidgeInput({
 const URC_ONLY_PATTERNS = ['ULOOP', 'ARCH'];
 const RRC_ONLY_PATTERNS = ['RLOOP'];
 
-/** Mirrors the backend Flag X rule: RLOOP always; otherwise (URC + 3) < RRC for patterns that take both counts. */
+/** Mirrors the backend Flag X rule: RLOOP always; otherwise RRC ≥ URC + 3 for patterns that take both counts. */
 function isFlaggedRidge(urc: string, rrc: string, main: string): boolean {
   if (RRC_ONLY_PATTERNS.includes(main)) return true;
   if (URC_ONLY_PATTERNS.includes(main)) return false;
   if (urc.trim() === '' || rrc.trim() === '') return false;
-  return Number(urc) + 3 < Number(rrc);
+  return Number(urc) + 3 <= Number(rrc);
 }
 
 const VIEW_TABS = ['L', 'C', 'R'] as const satisfies readonly FingerViewTab[];
@@ -165,6 +169,9 @@ function initialFingerMap(record: ProcessScanRecord): Record<string, FingerEntry
       rrc: String(item.rrc ?? 0),
       lfo: String(item.lfo ?? 0),
     };
+  }
+  for (const item of record.draft ?? []) {
+    map[item.finger] = { main: normalizeMainPattern(item.main), sub: item.sub, urc: item.urc, rrc: item.rrc, lfo: item.lfo };
   }
   if (Object.keys(map).length === 0 && (record.defaultPattern || record.defaultSubPattern)) {
     map.L1 = {
@@ -449,6 +456,7 @@ export function ProcessScanModal({
   onReview,
   onConfirmFlag,
   onRejectReview,
+  onDraftChange,
 }: ProcessScanModalProps) {
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -456,6 +464,8 @@ export function ProcessScanModal({
   const [leftView, setLeftView] = useState<FingerViewTab>('L');
   const [rightView, setRightView] = useState<FingerViewTab>('R');
   const [mainPattern, setMainPattern] = useState('');
+  const subPatternRef = useRef<HTMLSelectElement>(null);
+  const ridgeGridRef = useRef<HTMLDivElement>(null);
   const [subPattern, setSubPattern] = useState('');
   const [fingerEntries, setFingerEntries] = useState<Record<string, FingerEntry>>({});
   const [urc, setUrc] = useState('0');
@@ -478,13 +488,16 @@ export function ProcessScanModal({
   }, [open, onClose, pendingConfirm]);
 
   const scanKey = record?.scanId ?? null;
+  // Which scan the finger state was last seeded for; autosave waits for it so it never saves another scan's values.
+  const seededRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!open || !record || !scanKey) return;
     const seeded = initialFingerMap(record);
     // Preprocess stores ridge defaults as 0 — clear those so green only appears after real URC/RRC are entered.
     if (mode !== 'preprocess') {
-      for (const fingerId of Object.keys(seeded)) {
+      const drafted = new Set((record.draft ?? []).map((item) => item.finger));
+      for (const fingerId of Object.keys(seeded).filter((id) => !drafted.has(id))) {
         const entry = seeded[fingerId];
         if (entry.urc === '0' && entry.rrc === '0') {
           seeded[fingerId] = { ...entry, urc: '', rrc: '', lfo: '' };
@@ -506,7 +519,31 @@ export function ProcessScanModal({
     setUrc(startEntry.urc);
     setRrc(startEntry.rrc);
     setLfo(startEntry.lfo);
+    seededRef.current = scanKey;
   }, [open, scanKey, mode, record]);
+
+  // Autosave what is typed in Process, so closing midway loses nothing.
+  const pendingDraftRef = useRef<ProcessDraftFinger[] | null>(null);
+  useEffect(() => {
+    if (!open || mode !== 'process' || !onDraftChange || seededRef.current !== scanKey) return;
+    const entries = { ...fingerEntries, [finger]: { main: mainPattern, sub: subPattern, urc, rrc, lfo } };
+    pendingDraftRef.current = Object.entries(entries)
+      .filter(([, e]) => e.main || e.sub || e.urc || e.rrc)
+      .map(([id, e]) => ({ finger: id, main: e.main, sub: e.sub, urc: e.urc, rrc: e.rrc, lfo: e.lfo }));
+    const timer = setTimeout(() => {
+      if (pendingDraftRef.current) onDraftChange(pendingDraftRef.current);
+      pendingDraftRef.current = null;
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [open, mode, onDraftChange, scanKey, fingerEntries, finger, mainPattern, subPattern, urc, rrc, lfo]);
+  // Closing the panel saves whatever the debounce had not sent yet.
+  useEffect(() => {
+    if (!open) return;
+    return () => {
+      if (pendingDraftRef.current) onDraftChange?.(pendingDraftRef.current);
+      pendingDraftRef.current = null;
+    };
+  }, [open, scanKey, onDraftChange]);
 
   const subPatternOptions = useMemo(() => subPatternsForMain(mainPattern), [mainPattern]);
   const imageIndex = useMemo(() => buildFingerViewIndex(images ?? []), [images]);
@@ -732,8 +769,7 @@ export function ProcessScanModal({
               </p>
             ) : (
               <p className="process-scan-view-hint">
-                Patterns from preprocess are shown per finger. Edit if needed · enter URC and RRC ({RIDGE_MIN}–
-                {RIDGE_MAX}) for each finger
+                Enter main/sub pattern and URC/RRC ({RIDGE_MIN}–{RIDGE_MAX}) for each finger · saved as you type
               </p>
             )}
 
@@ -741,7 +777,7 @@ export function ProcessScanModal({
               <div
                 className="process-scan-flag-banner"
                 role="status"
-                title={`Flagged fingers (RRC more than URC + 3): ${flaggedFingers.join(', ')}`}
+                title={`Flagged fingers (RRC is URC + 3 or more): ${flaggedFingers.join(', ')}`}
               >
                 <LuTriangleAlert size={16} aria-hidden="true" />
                 <strong>Alert - DDS</strong>
@@ -755,7 +791,11 @@ export function ProcessScanModal({
                   <select
                     className="form-select"
                     value={mainPattern}
-                    onChange={(e) => setMainPattern(e.target.value)}
+                    onChange={(e) => {
+                      setMainPattern(e.target.value);
+                      // Sub Pattern is disabled until this render lands, so focus it on the next tick.
+                      if (e.target.value) setTimeout(() => subPatternRef.current?.focus());
+                    }}
                   >
                     <option value="">Select</option>
                     {MAIN_FINGERPRINT_PATTERNS.map((item) => (
@@ -778,9 +818,20 @@ export function ProcessScanModal({
               <label className="form-field">
                 <div className="form-select-wrap">
                   <select
+                    ref={subPatternRef}
                     className="form-select"
                     value={subPattern}
-                    onChange={(e) => setSubPattern(e.target.value)}
+                    onChange={(e) => {
+                      setSubPattern(e.target.value);
+                      // Jump to the first ridge count (URC, or RRC for RLOOP); Tab then moves URC → RRC.
+                      if (e.target.value) {
+                        setTimeout(() => {
+                          const input = ridgeGridRef.current?.querySelector('input');
+                          input?.focus();
+                          input?.select();
+                        });
+                      }
+                    }}
                     disabled={!mainPattern}
                   >
                     <option value="">Select</option>
@@ -802,7 +853,7 @@ export function ProcessScanModal({
             {isPreprocess ? nextFingerButton : null}
 
             {showRidgeFields ? (
-              <div className="process-scan-ridge-grid">
+              <div className="process-scan-ridge-grid" ref={ridgeGridRef}>
                 {rrcOnly ? null : <RidgeInput label="URC" ariaLabel="Ulnar Ridge Count" value={urc} onChange={setUrc} />}
                 {urcOnly ? null : <RidgeInput label="RRC" ariaLabel="Radial Ridge Count" value={rrc} onChange={setRrc} />}
                 {nextFingerButton}
@@ -813,7 +864,7 @@ export function ProcessScanModal({
               <p className="form-field-error process-scan-flag-error" role="alert">
                 {rrcOnly
                   ? `Flag X on ${finger}: RLOOP is always flagged X`
-                  : `Flag X on ${finger}: RRC ${rrc} is more than URC ${urc} + 3`}
+                  : `Flag X on ${finger}: RRC ${rrc} is URC ${urc} + 3 or more`}
               </p>
             ) : null}
 
@@ -845,7 +896,7 @@ export function ProcessScanModal({
                       key={item}
                       type="button"
                       className={`process-scan-qc-btn process-scan-qc-left${finger === item ? ' is-active' : ''}${fingerFilled(item) ? ' is-filled' : ''}${fingerFlagged(item) ? ' is-flagged' : ''}`}
-                      title={fingerFlagged(item) ? 'Flag X: RRC is more than URC + 3' : undefined}
+                      title={fingerFlagged(item) ? 'Flag X: RRC is URC + 3 or more' : undefined}
                       onClick={() => selectFinger(item)}
                     >
                       {item}
@@ -858,7 +909,7 @@ export function ProcessScanModal({
                       key={item}
                       type="button"
                       className={`process-scan-qc-btn process-scan-qc-right${finger === item ? ' is-active' : ''}${fingerFilled(item) ? ' is-filled' : ''}${fingerFlagged(item) ? ' is-flagged' : ''}`}
-                      title={fingerFlagged(item) ? 'Flag X: RRC is more than URC + 3' : undefined}
+                      title={fingerFlagged(item) ? 'Flag X: RRC is URC + 3 or more' : undefined}
                       onClick={() => selectFinger(item)}
                     >
                       {item}
@@ -1020,7 +1071,7 @@ export function ProcessScanModal({
                 </>
               ) : (
                 <p className="reports-delete-warning">
-                  RRC is more than URC + 3 on <strong>{flaggedFingers.join(', ')}</strong>.{' '}
+                  RRC is URC + 3 or more on <strong>{flaggedFingers.join(', ')}</strong>.{' '}
                   {isReview
                     ? 'Moving to Download confirms Flag X: this client must have CAS support before counselling.'
                     : 'This scan will be marked Flag X and go to Review for H.O confirmation.'}{' '}

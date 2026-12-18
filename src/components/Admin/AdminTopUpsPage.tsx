@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { approveTopUp, declineTopUp, getPendingTopUps } from '../../api';
+import { approveTopUp, declineTopUp, getPendingTopUps, getTopUpHistory } from '../../api';
 import { fetchAuthenticatedAsset } from '../../api/assetUrl';
 import type { AdminTopUpRequest } from '../../api/notificationTypes';
 import { colors, radius, spacing, typography } from '../../styles/theme';
@@ -11,6 +11,8 @@ import { useClientPagination } from '../../hooks/useClientPagination';
 import { NotificationButton } from '../Layout/NotificationButton';
 import { ProfileAvatarButton } from '../Layout/ProfileAvatarButton';
 import { initials } from '../../utils/initials';
+import { isSuperAdminRole } from '../../utils/roles';
+import { useCurrentMember } from '../Auth/MemberContext';
 
 const theme = colors.light;
 const TOPUP_LIST_PAGE_SIZE = 12;
@@ -22,6 +24,13 @@ type AdminTopUpsPageProps = {
   onNavigate?: (view: import('../Layout/navItems').AppView, target?: string) => void;
 };
 
+
+/** Pending is amber; in History, Verified is green and Rejected / Declined are red. */
+function historyChip(status?: string) {
+  if (status === 'Verified') return { color: theme.success, background: theme['success-bg'] };
+  if (status === 'Rejected' || status === 'Declined') return { color: theme.error, background: theme['error-bg'] };
+  return { color: theme.warning, background: theme['warning-bg'] };
+}
 
 export function AdminTopUpsPage({
   onOpenMobileMenu,
@@ -39,11 +48,15 @@ export function AdminTopUpsPage({
   const [proofUrl, setProofUrl] = useState<string | null>(null);
   const [proofLoading, setProofLoading] = useState(false);
   const [proofError, setProofError] = useState('');
+  // Super Admin: History keeps every verified / rejected / declined top-up with its proof.
+  const isSuperAdmin = isSuperAdminRole(useCurrentMember()?.role);
+  const [tab, setTab] = useState<'pending' | 'history'>('pending');
+  const isHistory = tab === 'history';
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const state = await getPendingTopUps(signal);
+      const state = await (tab === 'history' ? getTopUpHistory(signal) : getPendingTopUps(signal));
       setRequests(state.requests);
       setLoadError('');
     } catch {
@@ -51,7 +64,7 @@ export function AdminTopUpsPage({
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [tab]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -212,7 +225,30 @@ export function AdminTopUpsPage({
       <div className="trainees-layout" style={{ gap: spacing[5] }}>
         <div className="dash-card trainees-panel" style={{ padding: 0 }}>
           <div className="trainees-panel-header" style={{ padding: `${spacing[4]} ${spacing[5]}`, borderBottom: `1px solid ${theme.divider}` }}>
-            <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600, color: theme['text-primary'] }}>Awaiting verification</h2>
+            {isSuperAdmin ? (
+              <div style={{ display: 'flex', gap: 8, marginBottom: spacing[3] }} role="tablist" aria-label="Top-up view">
+                {(['pending', 'history'] as const).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === id}
+                    className={tab === id ? 'btn-pill-primary' : 'btn-pill-secondary'}
+                    style={{ height: 32, padding: '0 16px' }}
+                    onClick={() => {
+                      setQuery('');
+                      setSelectedId(null);
+                      setTab(id);
+                    }}
+                  >
+                    {id === 'pending' ? 'Pending' : 'History'}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600, color: theme['text-primary'] }}>
+              {isHistory ? 'Verified, rejected and declined' : 'Awaiting verification'}
+            </h2>
             <p style={{ margin: '4px 0 0', fontSize: 14, color: theme['text-muted'] }}>
               {filtered.length} of {requests.length}
             </p>
@@ -252,7 +288,7 @@ export function AdminTopUpsPage({
           <div role="listbox" aria-label="Pending top-up requests" className="trainees-panel-scroll">
             {filtered.length === 0 ? (
               <p style={{ padding: spacing[5], margin: 0, fontSize: 14, color: theme['text-muted'], textAlign: 'center' }}>
-                No top-ups awaiting verification.
+                {isHistory ? 'No top-ups in the history yet.' : 'No top-ups awaiting verification.'}
               </p>
             ) : (
               listPagination.pageItems.map((row) => {
@@ -311,14 +347,14 @@ export function AdminTopUpsPage({
                         fontWeight: 700,
                         textTransform: 'uppercase',
                         letterSpacing: '0.04em',
-                        color: theme.warning,
-                        background: theme['warning-bg'],
+                        color: historyChip(row.status).color,
+                        background: historyChip(row.status).background,
                         borderRadius: radius.pill,
                         padding: '3px 8px',
                         flexShrink: 0,
                       }}
                     >
-                      Pending
+                      {row.status ?? 'Pending'}
                     </span>
                   </button>
                 );
@@ -360,6 +396,7 @@ export function AdminTopUpsPage({
                   </p>
                 </div>
 
+                {isHistory ? null : (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginLeft: 'auto' }}>
                   <button type="button" className="btn-pill-secondary" disabled={acting} onClick={handleDecline} style={{ height: 38 }}>
                     Reject & reverse
@@ -368,6 +405,7 @@ export function AdminTopUpsPage({
                     {acting ? 'Working…' : 'Mark verified'}
                   </button>
                 </div>
+                )}
               </div>
 
               <div style={{ padding: `${spacing[5]} ${spacing[6]}` }}>
@@ -405,6 +443,30 @@ export function AdminTopUpsPage({
                     </div>
                     <div style={{ marginTop: 8, fontSize: 15, fontWeight: 600, color: theme['text-primary'] }}>{selected.submitted_at}</div>
                   </div>
+                  {isHistory
+                    ? (
+                        [
+                          ['Status', selected.status ?? '-'],
+                          ['By', selected.reviewed_by ?? '-'],
+                          ['On', selected.reviewed_at ?? '-'],
+                        ] as const
+                      ).map(([label, value]) => (
+                        <div
+                          key={label}
+                          style={{
+                            padding: spacing[4],
+                            borderRadius: radius.md,
+                            background: theme['bg-muted'],
+                            border: `1px solid ${theme.divider}`,
+                          }}
+                        >
+                          <div style={{ fontSize: 14, fontWeight: 600, color: theme['text-muted'], textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                            {label}
+                          </div>
+                          <div style={{ marginTop: 8, fontSize: 15, fontWeight: 600, color: theme['text-primary'] }}>{value}</div>
+                        </div>
+                      ))
+                    : null}
                 </div>
 
                 <div>

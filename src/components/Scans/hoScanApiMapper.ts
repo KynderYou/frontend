@@ -16,7 +16,7 @@ export type HoScanRecord = {
   cost: string;
   images: number;
   processedBy: string;
-  preprocessedBy?: string;
+  processedById?: number;
   mainPattern?: string;
   subPattern?: string;
   urc?: number;
@@ -25,6 +25,9 @@ export type HoScanRecord = {
   finger?: string;
   status: string;
   flaggedX?: boolean;
+  /** Customer Waiting (urgent), ticked at upload. */
+  cw?: boolean;
+  processPercent?: number;
   billingPercent?: number;
   reportDebitAmount?: string;
   reportBilled?: boolean;
@@ -48,7 +51,7 @@ export function hoScanToRecord(scan: HoScan): HoScanRecord {
     cost: scan.cost,
     images: scan.images,
     processedBy: scan.processed_by,
-    preprocessedBy: scan.preprocessed_by ?? undefined,
+    processedById: scan.processed_by_id ?? undefined,
     mainPattern: scan.main_pattern ?? undefined,
     subPattern: scan.sub_pattern ?? undefined,
     urc: scan.urc ?? undefined,
@@ -57,6 +60,8 @@ export function hoScanToRecord(scan: HoScan): HoScanRecord {
     finger: scan.finger ?? undefined,
     status: scan.status,
     flaggedX: scan.flagged_x,
+    cw: Boolean(scan.cw),
+    processPercent: scan.process_percent ?? undefined,
     billingPercent: scan.billing_percent ?? undefined,
     reportDebitAmount: scan.report_debit_amount ?? undefined,
     reportBilled: scan.report_billed ?? undefined,

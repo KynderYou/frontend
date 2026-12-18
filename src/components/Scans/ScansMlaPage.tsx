@@ -179,8 +179,10 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
   const blobUrlsRef = useRef<string[]>([]);
 
   const replaceRecords = (next: ScanRecord[]) => {
-    revokeBlobUrls(blobUrlsRef.current);
-    blobUrlsRef.current = collectBlobUrls(next);
+    // Revoke only URLs the new list dropped: unchanged rows keep theirs (revoking all left images blank).
+    const kept = collectBlobUrls(next);
+    revokeBlobUrls(blobUrlsRef.current.filter((url) => !kept.includes(url)));
+    blobUrlsRef.current = kept;
     setRecords(next);
   };
 
@@ -339,7 +341,8 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
     const requestId = ++consentRequestId.current;
     setConsentChecking(true);
     setConsentFile(next);
-    setConsentViewerOpen(true);
+    // Preview the card, unless that would cover a scan-package problem the user needs to see.
+    setConsentViewerOpen(!(file && !extractOk));
     setConsentPreviewUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev);
       return URL.createObjectURL(next);
@@ -503,6 +506,11 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
       const resolved = await resolveMlaScanListImages([created]);
       setUploadProgress(100);
       replaceRecords([mlaScanToRecord(resolved[0]), ...records]);
+      if (created.duplicate_of) {
+        showError(
+          `This looks like scan ${created.duplicate_of}, uploaded earlier. If it was uploaded by mistake, delete ${created.scan_code}.`,
+        );
+      }
       if (isFamily) getMyFamilies().then(setFamilies).catch(() => {});
       setExtractedImages([]);
       resetForm();
@@ -1073,6 +1081,11 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
                       >
                         {row.scanId}
                       </button>
+                      {row.duplicateOf ? (
+                        <span className="scan-duplicate-flag" title="Same fingerprint files as an earlier upload">
+                          Possible duplicate of {row.duplicateOf}
+                        </span>
+                      ) : null}
                     </td>
                     <td data-label="Name">{row.details.name || '-'}</td>
                     <td data-label="Gender">{row.details.gender || '-'}</td>

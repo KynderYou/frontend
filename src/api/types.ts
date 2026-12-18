@@ -25,6 +25,7 @@ export type MemberNav = {
   review_rewards?: boolean;
   rights_master?: boolean;
   status_master?: boolean;
+  pattern_master?: boolean;
   mis_cab: boolean;
   scans_mla: boolean;
   scans_ho: boolean;
@@ -93,6 +94,12 @@ export type MemberProfile = {
   remarks: string;
   gpay_details?: string;
   avatar_url: string | null;
+  /** Their own GBP report, when one is on file. */
+  registration_report_id?: number | null;
+  /** Answered at registration; null = not answered. */
+  is_psychologist?: boolean | null;
+  /** Admins: the payment QR shown to their members in Top up. */
+  payment_qr_url?: string | null;
 };
 
 export type ProfileUpdatePayload = {
@@ -219,6 +226,8 @@ export type MlaScan = {
   images: MlaScanImage[];
   /** Trainee who uploaded on the mentor's behalf */
   uploaded_by?: string | null;
+  /** Earlier scan with the same zip contents: likely uploaded twice by mistake. */
+  duplicate_of?: string | null;
 };
 
 /** A family the uploader has started; details come from its latest scan. */
@@ -259,7 +268,8 @@ export type HoScan = {
   images: number;
   phone?: string;
   processed_by: string;
-  preprocessed_by: string | null;
+  /** The admin who opened the scan in Process; only they can process it. */
+  processed_by_id?: number | null;
   main_pattern: string | null;
   sub_pattern: string | null;
   urc: number | null;
@@ -268,6 +278,9 @@ export type HoScan = {
   finger: string | null;
   status: string;
   flagged_x: boolean;
+  cw?: boolean;
+  /** Process tab: fingers fully entered out of 10, as 0–100. */
+  process_percent?: number | null;
   billing_percent?: number | null;
   report_debit_amount?: string | null;
   report_billed?: boolean;
@@ -287,7 +300,11 @@ export type ScanFinger = {
 export type HoScanDetail = HoScan & {
   scan_images: MlaScanImage[];
   fingers?: ScanFinger[];
+  process_draft?: ProcessDraftFinger[] | null;
 };
+
+/** One finger as typed so far in Process Scan (autosaved). */
+export type ProcessDraftFinger = { finger: string; main: string; sub: string; urc: string; rrc: string; lfo: string };
 
 export type RecycleBinScan = HoScan & {
   client_type: string;
@@ -349,6 +366,7 @@ export type CommunicationApi = {
   author: string;
   author_initials: string;
   author_role?: string | null;
+  author_id?: number | null;
   created_at: string;
   created_at_ms: number;
   audience_mode: string;
@@ -581,8 +599,9 @@ export type LedgerData = {
   viewing_member_id?: number | null;
   viewing_name?: string | null;
   viewing_role?: string | null;
-  /** Where this member pays top-ups: their admin's GPay / UPI details. */
+  /** Where this member pays top-ups: their admin's Bank / UPI details and QR. */
   gpay_details?: string;
+  payment_qr_url?: string | null;
 };
 
 export type CompanyLedgerEntryApi = {
@@ -689,6 +708,12 @@ export type AdminMemberApi = {
   admin_by_id?: number | null;
   remarks?: string;
   certified?: boolean;
+  is_psychologist?: boolean | null;
+  /** Admin their top-ups go through (from admin_by_id). */
+  topup_admin?: string;
+  /** Super Admin only: last sign-in and last activity (IST), blank = never. */
+  last_login_at?: string;
+  last_active_at?: string;
   competency_expiry?: string | null;
   /** Courier address: street, city, state - pincode. */
   address?: string;
@@ -896,6 +921,9 @@ export type StatusMasterInput = {
   active: boolean;
 };
 
+/** Pattern Master row: FPARS / RESULT the Excel export writes for this sub pattern (null = blank). */
+export type PatternScore = { main_pattern: string; sub_pattern: string; fpars: number | null; result: number | null };
+
 export type StatusMasterList = {
   items: StatusMaster[];
 };
@@ -938,4 +966,24 @@ export type CasRowApi = {
 export type CasStateApi = {
   rows: CasRowApi[];
   can_debit: boolean;
+};
+
+/** GET /api/communications/{id}/activity — per recipient: seen, replies, poll vote (admins / the sender). */
+export type NoticeActivityApi = {
+  notice_id: number;
+  title: string;
+  has_poll: boolean;
+  total: number;
+  seen: number;
+  replied: number;
+  voted: number;
+  recipients: {
+    member_id: number;
+    name: string;
+    role: string;
+    seen_at: string;
+    reply_count: number;
+    last_reply_at: string;
+    poll_choice: string;
+  }[];
 };

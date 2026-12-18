@@ -5,7 +5,7 @@ import { colors, radius, spacing, typography } from '../../styles/theme';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { EmptyState } from '../common/EmptyState';
 import { ProtectedAudio } from '../common/ProtectedAudio';
-import { CabRequestModal, MENTOR_MAX_SECONDS } from '../Reports/CabRequestModal';
+import { CabRequestModal } from '../Reports/CabRequestModal';
 import { SkeletonCabPage } from '../common/Skeleton';
 import { TablePager } from '../common/TablePager';
 import { useToast } from '../common/ToastProvider';
@@ -153,9 +153,9 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
     );
   }
 
-  const sendReply = async (target: { row: CasRowApi }, audio: Blob, filename: string, seconds: number) => {
+  const sendReply = async (target: { row: CasRowApi }, audio: Blob, filename: string) => {
     try {
-      const state = await replyCas(target.row.scan_id, audio, filename, seconds);
+      const state = await replyCas(target.row.scan_id, audio, filename);
       setRows(state.rows);
       showSuccess(`Reply sent for scan ${target.row.scan_code}.`);
       return true;
@@ -321,9 +321,8 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
         record={replyRow ? { scanId: replyRow.scan_code, details: { name: replyRow.name }, row: replyRow } : null}
         onClose={() => setReplyRow(null)}
         onSend={sendReply}
-        maxSeconds={MENTOR_MAX_SECONDS}
         title="Reply to CAS"
-        hint="Record your inputs for the mentee (not more than 10 mins)."
+        hint="Record or upload your inputs for the mentee."
         sendLabel="Send reply"
       />
 

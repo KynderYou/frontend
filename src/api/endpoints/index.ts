@@ -20,6 +20,7 @@ export * from './reports';
 export * from './reviews';
 export * from './rightsMaster';
 export * from './statusMaster';
+export * from './patternMaster';
 export * from './scans';
 export * from './trainees';
 export * from './wallet';

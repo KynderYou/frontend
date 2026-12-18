@@ -22,6 +22,20 @@ export async function uploadAvatar(file: Blob, filename = 'avatar.jpg'): Promise
   return apiUpload<MemberProfile>('/api/profile/avatar', formData);
 }
 
+/** The member's own GBP report (PDF or photo, max 10 MB), replacing the one on file. */
+export async function uploadMyGbpReport(report: File): Promise<{ registration_report_id: number }> {
+  const form = new FormData();
+  form.append('report', report, report.name);
+  return apiUpload('/api/profile/gbp-report', form, { method: 'POST', timeoutMs: 60_000 });
+}
+
+/** Admins: the payment QR their members see in Top up. */
+export async function uploadPaymentQr(file: File): Promise<MemberProfile> {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  return apiUpload<MemberProfile>('/api/profile/payment-qr', form);
+}
+
 export async function getCertifications(signal?: AbortSignal): Promise<Certification[]> {
   return apiClient<Certification[]>('/api/profile/certifications', { signal });
 }

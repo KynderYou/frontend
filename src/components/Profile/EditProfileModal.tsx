@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { updateMyProfile, uploadCertification } from '../../api';
+import {
+  getMyProfile,
+  registrationReportPath,
+  updateMyProfile,
+  uploadCertification,
+  uploadMyGbpReport,
+  uploadPaymentQr,
+} from '../../api';
+import { AuthImage } from '../common/AuthImage';
+import { ProtectedFileButton } from '../common/ProtectedFileButton';
 import { isAdminRole } from '../../utils/roles';
 import type { MemberProfile } from '../../api';
 import { colors, radius, shadow, spacing } from '../../styles/theme';
@@ -44,8 +53,8 @@ type FieldKey = keyof Omit<FormState, 'nurturingServices' | 'gpayDetails'>;
 
 const textFields: { key: FieldKey; label: string; type?: string; readOnly?: boolean }[] = [
   { key: 'name', label: 'Name' },
-  { key: 'mobileAccounts', label: 'Mobile (for accounts)', type: 'tel' },
-  { key: 'mobileCounselling', label: 'Mobile (for counselling)', type: 'tel' },
+  { key: 'mobileAccounts', label: 'Primary mobile (printed on reports)', type: 'tel' },
+  { key: 'mobileCounselling', label: 'Alternative mobile', type: 'tel' },
   { key: 'city', label: 'City' },
   { key: 'pincode', label: 'Pincode' },
   { key: 'address', label: 'Address' },
@@ -79,18 +88,32 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const certInputRef = useRef<HTMLInputElement>(null);
+  // GBP Report and payment QR upload straight away (like Associate Master), not on Save.
+  const [reportId, setReportId] = useState<number | null>(profile.registration_report_id ?? null);
+  const [qrUrl, setQrUrl] = useState<string | null>(profile.payment_qr_url ?? null);
+  const [uploading, setUploading] = useState<'report' | 'qr' | null>(null);
+  const [filesChanged, setFilesChanged] = useState(false);
 
   useEffect(() => {
     if (open) {
       setForm(profileToForm(profile));
+      setReportId(profile.registration_report_id ?? null);
+      setQrUrl(profile.payment_qr_url ?? null);
+      setFilesChanged(false);
       setError('');
     }
   }, [open, profile]);
 
+  const close = () => {
+    // Uploads already saved: refresh the page's profile even when the form is cancelled.
+    if (filesChanged) void getMyProfile().then(onSaved).catch(() => undefined);
+    onClose();
+  };
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') close();
     };
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
@@ -98,7 +121,7 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
       document.body.style.overflow = '';
       window.removeEventListener('keydown', onKey);
     };
-  }, [open, onClose]);
+  }, [open, close]);
 
   useEffect(() => {
     if (open) return;
@@ -111,6 +134,36 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
   }, [open]);
 
   if (!open) return null;
+
+  const handleReportUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading('report');
+    setError('');
+    try {
+      const result = await uploadMyGbpReport(file);
+      setReportId(result.registration_report_id);
+      setFilesChanged(true);
+    } catch {
+      setError('Unable to upload the GBP Report (PDF or photo, max 10 MB).');
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const handleQrUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading('qr');
+    setError('');
+    try {
+      const updated = await uploadPaymentQr(file);
+      setQrUrl(updated.payment_qr_url ?? null);
+      setFilesChanged(true);
+    } catch {
+      setError('Unable to upload the QR (JPG, PNG or WebP, max 5 MB).');
+    } finally {
+      setUploading(null);
+    }
+  };
 
   const update = (key: keyof FormState) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -175,7 +228,7 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
       className="modal-overlay"
       role="presentation"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) close();
       }}
     >
       <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Edit your profile">
@@ -184,7 +237,7 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
             <h2 className="modal-title">Edit your profile</h2>
             <p className="modal-subtitle">Update your contact details and add certifications.</p>
           </div>
-          <button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>
+          <button type="button" className="btn-icon" aria-label="Close" onClick={close}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
@@ -240,7 +293,7 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
             </div>
 
             <label className="form-field" style={{ marginTop: 18 }}>
-              <span className="form-label">My nurturing services</span>
+              <span className="form-label">My Bio</span>
               <textarea
                 className="form-input form-textarea"
                 rows={3}
@@ -249,7 +302,7 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
               />
             </label>
 
-            <label className="form-field">
+            <label className="form-field" style={{ marginTop: 18 }}>
               <span className="form-label">Availability</span>
               <div className="form-select-wrap">
                 <select className="form-input form-select" value={form.availability} onChange={update('availability')}>
@@ -264,17 +317,69 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
             </label>
 
             {isAdminRole(profile.role) ? (
-              <label className="form-field">
-                <span className="form-label">GPay details (shown to your members in Top up)</span>
+              <label className="form-field" style={{ marginTop: 18 }}>
+                <span className="form-label">Bank/UPI details (shown to your members in Top up)</span>
                 <textarea
                   className="form-input form-textarea"
                   rows={3}
-                  placeholder={'GPay number / UPI ID, account name'}
+                  placeholder={'Bank account and IFSC, or UPI ID, and account name'}
                   value={form.gpayDetails}
                   onChange={update('gpayDetails')}
                 />
               </label>
             ) : null}
+
+            {isAdminRole(profile.role) ? (
+              <div className="form-field" style={{ marginTop: 18 }}>
+                <span className="form-label">Payment QR (shown to your members in Top up)</span>
+                <div className="admin-report-actions">
+                  {qrUrl ? (
+                    <AuthImage
+                      path={qrUrl}
+                      alt="Your payment QR"
+                      style={{ width: 88, height: 88, objectFit: 'contain', borderRadius: radius.md, background: '#fff', border: `1px solid ${theme.divider}` }}
+                    />
+                  ) : (
+                    <span className="admin-report-empty">No QR yet</span>
+                  )}
+                  <label className={`btn-pill-secondary admin-report-upload${uploading === 'qr' ? ' is-busy' : ''}`}>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      disabled={uploading !== null}
+                      onChange={(e) => {
+                        void handleQrUpload(e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
+                    />
+                    {uploading === 'qr' ? 'Uploading…' : qrUrl ? 'Replace QR' : 'Upload QR'}
+                  </label>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="form-field" style={{ marginTop: 18 }}>
+              <span className="form-label">GBP Report</span>
+              <div className="admin-report-actions">
+                {reportId ? (
+                  <ProtectedFileButton path={registrationReportPath(reportId)} className="btn-pill-secondary" />
+                ) : (
+                  <span className="admin-report-empty">No report yet</span>
+                )}
+                <label className={`btn-pill-secondary admin-report-upload${uploading === 'report' ? ' is-busy' : ''}`}>
+                  <input
+                    type="file"
+                    accept="application/pdf,image/jpeg,image/png,image/webp"
+                    disabled={uploading !== null}
+                    onChange={(e) => {
+                      void handleReportUpload(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                  {uploading === 'report' ? 'Uploading…' : reportId ? 'Replace PDF' : 'Upload PDF'}
+                </label>
+              </div>
+            </div>
 
             <div className="form-field" style={{ marginTop: 18 }}>
               <span className="form-label">Certification</span>
@@ -362,7 +467,7 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
           </div>
 
           <div className="modal-footer">
-            <button type="button" className="btn-pill-secondary" onClick={onClose} disabled={saving}>
+            <button type="button" className="btn-pill-secondary" onClick={close} disabled={saving}>
               Cancel
             </button>
             <button type="submit" className="btn-pill-primary" disabled={saving}>
