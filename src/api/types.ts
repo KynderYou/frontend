@@ -748,6 +748,8 @@ export type AdminMentorApi = {
   id: number;
   name: string;
   role: string;
+  /** Trainer / Mentor / Admin / Super Admin. */
+  designation?: string;
 };
 
 export type AdminMentorsApi = {

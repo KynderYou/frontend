@@ -64,7 +64,7 @@ export function AdminMembersPage({ onOpenMobileMenu, onOpenProfile, onNavigate }
     try {
       const [membersState, mentorsState, tiers] = await Promise.all([
         getAdminMembers(signal),
-        getAdminMentors(signal),
+        getAdminMentors(signal, true),
         getRightsTiers(signal).catch(() => [] as Awaited<ReturnType<typeof getRightsTiers>>),
       ]);
       setMembers(membersState.members);
@@ -72,7 +72,7 @@ export function AdminMembersPage({ onOpenMobileMenu, onOpenProfile, onNavigate }
         mentorsState.mentors.map((mentor) => ({
           id: String(mentor.id),
           name: mentor.name,
-          role: mentor.role,
+          role: mentor.designation || mentor.role,
         })),
       );
       const nextTiers: RightsTierOption[] = tiers.map((t) => ({
