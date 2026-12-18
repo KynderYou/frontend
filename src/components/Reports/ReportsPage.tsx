@@ -197,7 +197,8 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
     () => ({
       total: records.length,
       ready: records.filter((r) => isReportReady(r.status)).length,
-      plus: records.filter((r) => packageForPlan(r.plan).id === 'GBPB Plus').length,
+      // GBP Plus: every package above ₹2,500 (GBPA Plus, GBPB Plus and ₹5,000 reports, stored on GBPB Plus).
+      plus: records.filter((r) => packageForPlan(r.plan).price > 2500).length,
       cab: records.filter((r) => r.cabRequestedAt).length,
     }),
     [records]
@@ -730,7 +731,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
           </span>
           <div>
             <span className="reports-stat-value">{stats.plus}</span>
-            <span className="reports-stat-label">GBPB Plus</span>
+            <span className="reports-stat-label">GBP Plus</span>
           </div>
         </div>
         <div className="reports-stat">
