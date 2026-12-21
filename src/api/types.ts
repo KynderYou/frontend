@@ -326,6 +326,8 @@ export type HoScanActionPayload = {
   lfo?: number;
   fingers?: ScanFinger[];
   reason?: string;
+  name?: string;
+  mrp?: string;
 };
 
 export type CommMemberApi = {

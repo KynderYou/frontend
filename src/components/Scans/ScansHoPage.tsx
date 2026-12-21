@@ -23,6 +23,7 @@ import { useToast } from '../common/ToastProvider';
 import { useClientPagination } from '../../hooks/useClientPagination';
 import { NotificationButton } from '../Layout/NotificationButton';
 import { ProfileAvatarButton } from '../Layout/ProfileAvatarButton';
+import { HoEditScanModal } from './HoEditScanModal';
 import { HoRecycleBinModal } from './HoRecycleBinModal';
 import { ScansMlaPage } from './ScansMlaPage';
 import { hoScanListToRecords, type HoScanRecord, type HoSectionId } from './hoScanApiMapper';
@@ -253,6 +254,7 @@ export function ScansHoPage({
     null,
   );
   const [binOpen, setBinOpen] = useState(false);
+  const [editRow, setEditRow] = useState<HoScanRecord | null>(null);
   const [binCount, setBinCount] = useState(0);
   const closeBin = useCallback(() => setBinOpen(false), []);
   const flagTip = useCursorTooltip();
@@ -421,6 +423,8 @@ export function ScansHoPage({
     void lastSaveRef.current.then(() => loadScans());
   }, [panelTarget, loadScans]);
 
+  // The row as last loaded, so a retry after a conflict refresh sends the current section.
+  const editTarget = editRow ? (records.find((item) => item.numericId === editRow.numericId) ?? editRow) : null;
   const visibleSections = useMemo(() => {
     if (!canProcess) return [] as HoSectionId[];
     // Admins have no separate Preprocess tab: those scans are handled in Process.
@@ -766,6 +770,21 @@ export function ScansHoPage({
                         >
                           {row.processPercent != null ? `${row.processPercent}%` : row.status}
                         </span>
+                        {activeSection === 'process' && canOpenFingerprint ? (
+                          <button
+                            type="button"
+                            className="scans-action-btn"
+                            style={{ marginLeft: spacing[2] }}
+                            disabled={acting}
+                            title="Fix the name or report type, or reject the scan"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditRow(row);
+                            }}
+                          >
+                            Edit
+                          </button>
+                        ) : null}
                       </td>
 
                       {activeSection === 'preprocess' ? (
@@ -893,6 +912,28 @@ export function ScansHoPage({
           if (row) void runAction(row, 'reject', { reason: reason || undefined });
         }}
       />
+
+      {editTarget ? (
+        <HoEditScanModal
+          row={editTarget}
+          busy={acting}
+          onClose={() => setEditRow(null)}
+          onAccept={(fields) => {
+            if (!fields.name && !fields.mrp) {
+              setEditRow(null);
+              return;
+            }
+            void runAction(editTarget, 'edit', fields, `Scan ${editTarget.scanId} updated.`).then((ok) => {
+              if (ok) setEditRow(null);
+            });
+          }}
+          onReject={(reason) => {
+            void runAction(editTarget, 'reject', { reason: reason || undefined }).then((ok) => {
+              if (ok) setEditRow(null);
+            });
+          }}
+        />
+      ) : null}
 
       {viewData ? (
         <div
