@@ -760,8 +760,8 @@ export function ProcessScanModal({
 
             {isReview ? (
               <p className="process-scan-view-hint">
-                Flagged fingers are highlighted · correct patterns or URC/RRC ({RIDGE_MIN}–{RIDGE_MAX}) if needed, then
-                confirm · or send back to Process
+                Edit data: pick a finger and correct its pattern or URC/RRC ({RIDGE_MIN}–{RIDGE_MAX}) · then Accept
+                (saves your edits, moves to Download) or Reject
               </p>
             ) : isPreprocess ? (
               <p className="process-scan-view-hint">
@@ -1006,7 +1006,7 @@ export function ProcessScanModal({
                   })
                 }
               >
-                Move to Download
+                Accept
               </button>
               <button
                 type="button"

@@ -32,7 +32,6 @@ import {
   formatPrice,
   canDownloadPrice,
   priceOf,
-  memberTypeOf,
   downloadBlockedTitle,
   packageForPlan,
   upgradePricesAbove,
@@ -107,7 +106,6 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   const [deletingRecord, setDeletingRecord] = useState<ReportRecord | null>(null);
   const currentMember = useCurrentMember();
   const isAdminViewer = isAdminRole(currentMember?.role);
-  const viewerType = memberTypeOf(currentMember);
   /** Ledger balance for field members; null for Admin/HO, who have no wallet. */
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [walletChecked, setWalletChecked] = useState(false);
@@ -197,7 +195,8 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
     () => ({
       total: records.length,
       ready: records.filter((r) => isReportReady(r.status)).length,
-      plus: records.filter((r) => packageForPlan(r.plan).id === 'GBPB Plus').length,
+      // GBP Plus: every package above ₹2,500 (GBPA Plus, GBPB Plus and ₹5,000 reports, stored on GBPB Plus).
+      plus: records.filter((r) => packageForPlan(r.plan).price > 2500).length,
       cab: records.filter((r) => r.cabRequestedAt).length,
     }),
     [records]
@@ -730,7 +729,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
           </span>
           <div>
             <span className="reports-stat-value">{stats.plus}</span>
-            <span className="reports-stat-label">GBPB Plus</span>
+            <span className="reports-stat-label">GBP Plus</span>
           </div>
         </div>
         <div className="reports-stat">
@@ -851,7 +850,6 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
         onClose={() => setUpgradingRecord(null)}
         onConfirm={handleUpgrade}
         onExempt={(record) => void handleExempt(record)}
-        memberType={viewerType}
       />
       <TopUpRequiredModal message={topUpMessage} onClose={() => setTopUpMessage(null)} onTopUp={onOpenLedger} />
       <CabRequestModal

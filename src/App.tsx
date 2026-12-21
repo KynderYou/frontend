@@ -119,6 +119,8 @@ function App() {
   const [signedOutMessage, setSignedOutMessage] = useState('');
   const [member, setMember] = useState<Member | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  // Signed in with unread notices: Communications opens on the Inbox.
+  const [openInbox, setOpenInbox] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [view, setView] = useState<AppView>(() => parseHash().view);
   const [threadId, setThreadId] = useState<string | null>(() => parseHash().threadId);
@@ -225,9 +227,8 @@ function App() {
       .then((current) => {
         if (cancelled) return;
         setMember(current);
+        // Soft gates (unread notices, dues) redirect once at sign-in, not on every refresh.
         setIsAuthenticated(true);
-        const gateView = viewForGate(primarySoftGate(current.gates));
-        if (gateView) navigate(gateView);
       })
       .catch(() => {
         if (cancelled) return;
@@ -331,7 +332,10 @@ function App() {
               setMember(current);
               setIsAuthenticated(true);
               const gateView = viewForGate(primarySoftGate(gates));
-              if (gateView) navigate(gateView);
+              if (gateView) {
+                setOpenInbox(gateView === 'mis-communications');
+                navigate(gateView);
+              }
             }}
           />
         )
@@ -473,6 +477,7 @@ function App() {
                 onOpenMobileMenu={() => setMobileMenuOpen(true)}
                 onOpenProfile={() => navigate('profile')}
                 initialThreadId={threadId}
+                openInbox={openInbox}
                 onThreadSelect={setThreadId}
               />
             ) : view === 'mis-scans' ? (

@@ -23,6 +23,7 @@ import { useToast } from '../common/ToastProvider';
 import { useClientPagination } from '../../hooks/useClientPagination';
 import { NotificationButton } from '../Layout/NotificationButton';
 import { ProfileAvatarButton } from '../Layout/ProfileAvatarButton';
+import { HoEditScanModal } from './HoEditScanModal';
 import { HoRecycleBinModal } from './HoRecycleBinModal';
 import { ScansMlaPage } from './ScansMlaPage';
 import { hoScanListToRecords, type HoScanRecord, type HoSectionId } from './hoScanApiMapper';
@@ -253,6 +254,7 @@ export function ScansHoPage({
     null,
   );
   const [binOpen, setBinOpen] = useState(false);
+  const [editRow, setEditRow] = useState<HoScanRecord | null>(null);
   const [binCount, setBinCount] = useState(0);
   const closeBin = useCallback(() => setBinOpen(false), []);
   const flagTip = useCursorTooltip();
@@ -421,6 +423,8 @@ export function ScansHoPage({
     void lastSaveRef.current.then(() => loadScans());
   }, [panelTarget, loadScans]);
 
+  // The row as last loaded, so a retry after a conflict refresh sends the current section.
+  const editTarget = editRow ? (records.find((item) => item.numericId === editRow.numericId) ?? editRow) : null;
   const visibleSections = useMemo(() => {
     if (!canProcess) return [] as HoSectionId[];
     // Admins have no separate Preprocess tab: those scans are handled in Process.
@@ -505,9 +509,10 @@ export function ScansHoPage({
     setActing(true);
     try {
       const updated = await uploadHoScanReport(row.numericId, file);
-      const mapped = hoScanListToRecords([updated]);
+      // Show the picked file's own name until reload, so H.O can confirm the right PDF went up.
+      const mapped = hoScanListToRecords([{ ...updated, report_file_name: file.name }]);
       setRecords((prev) => prev.map((item) => (item.numericId === row.numericId ? mapped[0] : item)));
-      showSuccess(`Report uploaded for ${row.scanId}.`);
+      showSuccess(`${file.name} uploaded for ${row.scanId}.`);
     } catch (err) {
       const detail = isApiError(err) ? (err.body as { detail?: unknown } | null)?.detail : null;
       showError(typeof detail === 'string' ? detail : `Could not upload the report for ${row.scanId}.`);
@@ -546,7 +551,7 @@ export function ScansHoPage({
   const rowOffset = (listPagination.page - 1) * listPagination.pageSize;
   const meta = sectionMeta[activeSection];
   const showImages = activeSection !== 'process';
-  const showProcessedBy = activeSection !== 'preprocess';
+  const showProcessedBy = activeSection !== 'preprocess' && activeSection !== 'report';
 
   const showFlagColumn = isAdmin && activeSection === 'review';
 
@@ -659,9 +664,10 @@ export function ScansHoPage({
                   {showImages ? <th className="col-center">Images</th> : null}
                   {showProcessedBy ? <th>Processed By</th> : null}
                   {showFlagColumn ? <th className="col-center">Flag</th> : null}
+                  {activeSection === 'process' ? <th className="col-center">Client Data</th> : null}
                   <th className="col-center">Status</th>
                   {activeSection === 'preprocess' ? <th className="col-center">Skip</th> : null}
-                  {activeSection === 'download' || activeSection === 'review' ? (
+                  {activeSection === 'download' ? (
                     <th className="col-center">Download</th>
                   ) : null}
                   {activeSection === 'report' ? (
@@ -757,6 +763,23 @@ export function ScansHoPage({
                           )}
                         </td>
                       ) : null}
+                      {activeSection === 'process' ? (
+                        <td data-label="Client Data" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            className="scans-action-btn"
+                            disabled={acting || !canOpenFingerprint}
+                            title={
+                              canOpenFingerprint
+                                ? 'Fix the upload details, or reject the scan back to the uploader'
+                                : 'Another admin is processing this scan'
+                            }
+                            onClick={() => setEditRow(row)}
+                          >
+                            Edit
+                          </button>
+                        </td>
+                      ) : null}
                       <td data-label="Status">
                         <span
                           className="scans-status-chip"
@@ -780,7 +803,7 @@ export function ScansHoPage({
                           </button>
                         </td>
                       ) : null}
-                      {activeSection === 'download' || activeSection === 'review' ? (
+                      {activeSection === 'download' ? (
                         <td data-label="Download" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
@@ -790,7 +813,7 @@ export function ScansHoPage({
                           >
                             Download as XL
                           </button>
-                          {showViewData && activeSection === 'download' ? (
+                          {showViewData ? (
                             <button
                               type="button"
                               className="scans-action-btn"
@@ -815,6 +838,11 @@ export function ScansHoPage({
                             >
                               {row.hasReportFile ? 'Replace PDF' : 'Upload PDF'}
                             </button>
+                            {row.reportFileName ? (
+                              <span className="scans-table-meta" style={{ display: 'block', marginTop: 4, wordBreak: 'break-all' }} title="Uploaded report file">
+                                {row.reportFileName}
+                              </span>
+                            ) : null}
                           </td>
                           <td data-label="Debit" onClick={(e) => e.stopPropagation()}>
                             <button
@@ -887,6 +915,28 @@ export function ScansHoPage({
           if (row) void runAction(row, 'reject', { reason: reason || undefined });
         }}
       />
+
+      {editTarget ? (
+        <HoEditScanModal
+          row={editTarget}
+          busy={acting}
+          onClose={() => setEditRow(null)}
+          onAccept={(changes) => {
+            if (!changes.details && changes.cw === undefined) {
+              setEditRow(null);
+              return;
+            }
+            void runAction(editTarget, 'edit', changes, `Scan ${editTarget.scanId} client data updated.`).then((ok) => {
+              if (ok) setEditRow(null);
+            });
+          }}
+          onReject={(reason) => {
+            void runAction(editTarget, 'reject', { reason: reason || undefined }).then((ok) => {
+              if (ok) setEditRow(null);
+            });
+          }}
+        />
+      ) : null}
 
       {viewData ? (
         <div

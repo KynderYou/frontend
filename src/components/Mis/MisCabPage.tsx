@@ -45,6 +45,7 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
   const { showSuccess, showError } = useToast();
   const [rows, setRows] = useState<CasRowApi[]>([]);
   const [canDebit, setCanDebit] = useState(false);
+  const [canReply, setCanReply] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
@@ -58,6 +59,7 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
       const state = await getCasRequests(signal);
       setRows(state.rows);
       setCanDebit(state.can_debit);
+      setCanReply(Boolean(state.can_reply));
       setLoadError('');
     } catch (err) {
       if (!signal?.aborted) setLoadError(errorDetail(err, 'Unable to load CAS requests.'));
@@ -270,17 +272,18 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
                           {row.mentor_audio_url ? (
                             <ProtectedAudio path={row.mentor_audio_url} className="mis-cab-audio" />
-                          ) : canDebit ? null : (
-                            <span className="mis-cab-meta">Awaiting mentor</span>
+                          ) : canReply ? null : (
+                            <span className="mis-cab-meta">Awaiting CAS</span>
                           )}
-                          {canDebit ? (
+                          {canReply ? (
                             <button
                               type="button"
                               className="scans-action-btn"
                               disabled={busy}
+                              title="Record or upload the CAS audio"
                               onClick={() => setReplyRow(row)}
                             >
-                              {row.mentor_audio_url ? 'Re-record reply' : 'Record reply'}
+                              {row.mentor_audio_url ? 'Replace CAS audio' : 'Awaiting CAS · upload'}
                             </button>
                           ) : null}
                         </div>
@@ -298,7 +301,7 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
                         ) : row.debited ? (
                           <span className="mis-cab-meta">Completed</span>
                         ) : (
-                          <span className="mis-cab-meta">{row.debit_amount} · awaiting mentor</span>
+                          <span className="mis-cab-meta">{row.debit_amount} · To be verified</span>
                         )}
                       </td>
                     </tr>

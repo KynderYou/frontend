@@ -38,6 +38,8 @@ export type AdminEditFormState = AdminMembershipFormState &
   AdminVisibilityFormState & {
     status: 'Active' | 'Invited' | 'Disabled' | 'Suspended';
     role: MemberRole;
+    /** Who introduced (referred) them: a member id, or '' for none. */
+    introById: string;
   };
 
 export type MentorOption = {
@@ -136,6 +138,7 @@ export function memberToEditForm(member: AdminMemberApi): AdminEditFormState {
     ...memberToMembershipForm(member),
     ...memberToVisibilityForm(member),
     role: memberDisplayRole(member),
+    introById: member.intro_by_id ? String(member.intro_by_id) : '',
     status:
       member.status === 'Disabled'
         ? 'Disabled'
@@ -164,6 +167,7 @@ export function editMembershipFormToPayload(form: AdminEditFormState): AdminMemb
   return {
     ...membershipFormToPayload(form),
     role: form.role,
+    intro_by_id: form.introById ? Number(form.introById) : null,
     // Mentor logins carry 'Trainer' (SLC Trainer, Platinum) or nothing (DNAi Mentor).
     mla_type: form.role === 'MLA' || form.role === 'Mentor' ? form.mlaType : '',
   };

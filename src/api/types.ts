@@ -84,6 +84,8 @@ export type MemberProfile = {
   uid: string;
   services: string;
   availability: string;
+  /** Counseling Audio Support; false = X-report downloads skip the CAS gate. */
+  cas?: boolean;
   certified: boolean;
   cr_date: string | null;
   mrp: string;
@@ -113,7 +115,7 @@ export type ProfileUpdatePayload = {
   address?: string;
   uid?: string;
   services?: string;
-  availability?: string;
+  cas?: boolean;
   gpay_details?: string;
 };
 
@@ -285,6 +287,7 @@ export type HoScan = {
   report_debit_amount?: string | null;
   report_billed?: boolean;
   has_report_file?: boolean;
+  report_file_name?: string;
   upgraded_to_plan?: string | null;
 };
 
@@ -323,6 +326,29 @@ export type HoScanActionPayload = {
   lfo?: number;
   fingers?: ScanFinger[];
   reason?: string;
+  /** Process list Edit: changed upload details, and the CW tick. */
+  details?: MlaScanUpdatePayload;
+  cw?: boolean;
+};
+
+/** GET /api/scans/ho/{id}/edit — upload details plus the uploader's own choices. */
+export type HoScanEditApi = {
+  scan_code: string;
+  scan_by: string;
+  client_type: string;
+  name: string;
+  age: string;
+  gender: string;
+  referred_by: string;
+  referrer_id: number | null;
+  mrp: string;
+  hide_price: boolean;
+  cw: boolean;
+  report_prices: number[];
+  report_price_typed: boolean;
+  can_hide_price: boolean;
+  hide_referred_by: boolean;
+  referral_options: { id: number; name: string }[];
 };
 
 export type CommMemberApi = {
@@ -701,6 +727,7 @@ export type AdminMemberApi = {
   op_bal?: number | null;
   mentored_by_id?: number | null;
   mentored_by?: string;
+  intro_by_id?: number | null;
   mrp?: string;
   branding?: string;
   mis_training?: string;
@@ -746,6 +773,8 @@ export type AdminMentorApi = {
   id: number;
   name: string;
   role: string;
+  /** Trainer / Mentor / Admin / Super Admin. */
+  designation?: string;
 };
 
 export type AdminMentorsApi = {
@@ -754,6 +783,8 @@ export type AdminMentorsApi = {
 
 export type AdminMembershipFieldsPayload = {
   mentored_by_id?: number;
+  /** Who introduced them; null clears it. */
+  intro_by_id?: number | null;
   mas_type?: string;
   expiry_date?: string;
   billing?: string;
@@ -966,6 +997,8 @@ export type CasRowApi = {
 export type CasStateApi = {
   rows: CasRowApi[];
   can_debit: boolean;
+  /** Mentor or Super Admin: may upload the CAS audio. */
+  can_reply?: boolean;
 };
 
 /** GET /api/communications/{id}/activity — per recipient: seen, replies, poll vote (admins / the sender). */

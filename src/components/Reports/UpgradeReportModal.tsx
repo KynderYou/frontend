@@ -3,7 +3,6 @@ import type { ReportRecord } from './reportTypes';
 import {
   formatInr,
   formatPrice,
-  isUploadLimitedType,
   priceOf,
   upgradeBilledAmount,
   upgradePricesAbove,
@@ -13,15 +12,13 @@ type UpgradeReportModalProps = {
   open: boolean;
   record: ReportRecord | null;
   onClose: () => void;
-  /** targetPrice: ₹2,999, ₹3,999 or ₹4,999, above the current price. */
+  /** targetPrice: ₹3,000 or ₹4,000, above the current price. */
   onConfirm: (record: ReportRecord, targetPrice: number) => void;
   /** X reports that need CAS: skip the upgrade with a 5% non-compliance wallet debit. */
   onExempt?: (record: ReportRecord) => void;
-  /** Viewer's member type: a Consultant/Life Coach upgrade to a Plus report raises CAS to the mentor. */
-  memberType?: string;
 };
 
-export function UpgradeReportModal({ open, record, onClose, onConfirm, onExempt, memberType = '' }: UpgradeReportModalProps) {
+export function UpgradeReportModal({ open, record, onClose, onConfirm, onExempt }: UpgradeReportModalProps) {
   const cas = Boolean(record?.casUpgradeRequired);
   const options = useMemo(() => (record ? upgradePricesAbove(record.details.mrp) : []), [record]);
   const [targetPrice, setTargetPrice] = useState<number | null>(null);
@@ -82,28 +79,7 @@ export function UpgradeReportModal({ open, record, onClose, onConfirm, onExempt,
         </div>
 
         <div className="modal-body">
-          {cas ? (
-            <div className="wallet-side-toggle" role="radiogroup" aria-label="Upgrade or exempt" style={{ marginBottom: 16 }}>
-              {(['upgrade', 'exempt'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  role="radio"
-                  aria-checked={choice === option}
-                  className={`wallet-side-btn is-credit${choice === option ? ' is-active' : ''}`}
-                  onClick={() => setChoice(option)}
-                >
-                  {option === 'upgrade' ? 'Upgrade report' : 'Exempt from upgrade'}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {cas && choice === 'exempt' ? (
-            <p className="modal-subtitle" style={{ margin: 0 }}>
-              {record.casExemptionAmount ?? '5% of MRP'} (5% of {formatPrice(currentPrice)}) will be debited from My Wallet as a{' '}
-              <strong>non-compliance debit for this X report</strong>. Download unlocks right away.
-            </p>
-          ) : options.length === 0 ? (
+          {options.length === 0 && !cas ? (
             <p className="modal-subtitle" style={{ margin: 0 }}>
               This report is already on {formatPrice(currentPrice)}, the highest upgrade.
             </p>
@@ -111,7 +87,7 @@ export function UpgradeReportModal({ open, record, onClose, onConfirm, onExempt,
             <>
               <div className="reports-upgrade-options" role="radiogroup" aria-label="Choose price">
                 {options.map((price) => {
-                  const checked = targetPrice === price;
+                  const checked = choice === 'upgrade' && targetPrice === price;
                   return (
                     <label key={price} className={`reports-upgrade-option${checked ? ' is-selected' : ''}`}>
                       <input
@@ -119,7 +95,10 @@ export function UpgradeReportModal({ open, record, onClose, onConfirm, onExempt,
                         name="upgrade-price"
                         value={price}
                         checked={checked}
-                        onChange={() => setTargetPrice(price)}
+                        onChange={() => {
+                          setChoice('upgrade');
+                          setTargetPrice(price);
+                        }}
                       />
                       <span className="reports-upgrade-option-copy">
                         <span className="reports-upgrade-option-title">{formatPrice(price)}</span>
@@ -128,22 +107,40 @@ export function UpgradeReportModal({ open, record, onClose, onConfirm, onExempt,
                     </label>
                   );
                 })}
+                {cas ? (
+                  <label className={`reports-upgrade-option${choice === 'exempt' ? ' is-selected' : ''}`}>
+                    <input type="radio" name="upgrade-price" value="exempt" checked={choice === 'exempt'} onChange={() => setChoice('exempt')} />
+                    <span className="reports-upgrade-option-copy">
+                      <span className="reports-upgrade-option-title">Exemption</span>
+                    </span>
+                    <span className="reports-upgrade-option-delta">{record.casExemptionAmount ?? '5% of MRP'}</span>
+                  </label>
+                ) : null}
               </div>
-              {targetPrice ? (
-                <div className="reports-upgrade-price">
-                  <span className="reports-upgrade-price-value">{formatInr(billed)}</span>
-                  <span className="reports-upgrade-price-meta">
-                    {billingPercent > 0
-                      ? `remaining billing · ${billingPercent}% of ${formatInr(delta)}`
-                      : 'no billing on this scan'}
-                  </span>
-                </div>
-              ) : null}
-              {cas || (targetPrice && isUploadLimitedType(memberType)) ? (
+              {choice === 'exempt' ? (
                 <p className="modal-subtitle" style={{ margin: '12px 0 0' }}>
-                  CAS is raised to your mentor automatically. Download unlocks once the upgraded report is ready.
+                  {record.casExemptionAmount ?? '5% of MRP'} (5% of {formatPrice(currentPrice)}) will be debited from My Wallet as a{' '}
+                  <strong>non-compliance debit for this X report</strong>. Download unlocks right away.
                 </p>
-              ) : null}
+              ) : (
+                <>
+                  {targetPrice ? (
+                    <div className="reports-upgrade-price">
+                      <span className="reports-upgrade-price-value">{formatInr(billed)}</span>
+                      <span className="reports-upgrade-price-meta">
+                        {billingPercent > 0
+                          ? `remaining billing · ${billingPercent}% of ${formatInr(delta)}`
+                          : 'no billing on this scan'}
+                      </span>
+                    </div>
+                  ) : null}
+                  {cas ? (
+                    <p className="modal-subtitle" style={{ margin: '12px 0 0' }}>
+                      CAS is raised to your mentor automatically. Download unlocks once the upgraded report is ready.
+                    </p>
+                  ) : null}
+                </>
+              )}
             </>
           )}
         </div>

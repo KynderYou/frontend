@@ -885,7 +885,7 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
         paymentQrUrl={data?.payment_qr_url ?? null}
       />
       <AddCompanyEntryModal
-        key={entryOpen ? `open-${entryKind}` : 'closed'}
+        key={entryOpen ? `open-${entryKind}` : 'entry-closed'}
         open={entryOpen}
         kind={entryKind}
         onClose={() => setEntryOpen(false)}
@@ -903,7 +903,7 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
         error={creditError}
       />
       <AddFundsModal
-        key={fundsOpen ? 'open' : 'closed'}
+        key={fundsOpen ? 'funds-open' : 'funds-closed'}
         open={fundsOpen}
         onClose={() => setFundsOpen(false)}
         onSubmit={handleAddFunds}

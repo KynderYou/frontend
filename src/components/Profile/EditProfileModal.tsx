@@ -33,11 +33,9 @@ type FormState = {
   uid: string;
   mailId: string;
   nurturingServices: string;
-  availability: string;
+  cas: string;
   gpayDetails: string;
 };
-
-const availabilityOptions = ['Full Time', 'Part Time', 'Free Time'] as const;
 
 const stateOptions = [
   'Tamil Nadu',
@@ -75,7 +73,7 @@ function profileToForm(profile: MemberProfile): FormState {
     uid: profile.uid,
     mailId: profile.mail_id,
     nurturingServices: profile.services,
-    availability: profile.availability,
+    cas: profile.cas === false ? 'No' : 'Yes',
     gpayDetails: profile.gpay_details ?? '',
   };
 }
@@ -208,7 +206,7 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
         address: form.address,
         uid: form.uid,
         services: form.nurturingServices,
-        availability: form.availability,
+        cas: form.cas === 'Yes',
         ...(isAdminRole(profile.role) ? { gpay_details: form.gpayDetails } : {}),
       });
       if (certFile) {
@@ -303,15 +301,11 @@ export function EditProfileModal({ open, profile, onClose, onSaved }: EditProfil
             </label>
 
             <label className="form-field" style={{ marginTop: 18 }}>
-              <span className="form-label">Availability</span>
+              <span className="form-label">CAS (Counseling Audio Support)</span>
               <div className="form-select-wrap">
-                <select className="form-input form-select" value={form.availability} onChange={update('availability')}>
-                  <option value="">Select availability</option>
-                  {availabilityOptions.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
+                <select className="form-input form-select" value={form.cas} onChange={update('cas')}>
+                  <option value="Yes">Yes</option>
+                  <option value="No">No · report downloads skip CAS</option>
                 </select>
               </div>
             </label>

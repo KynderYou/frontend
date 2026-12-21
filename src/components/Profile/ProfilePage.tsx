@@ -505,13 +505,13 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
       />
       <DetailField label="My Bio" value={profile.services || '-'} />
       <DetailField
-        label="Availability"
+        label="CAS"
         value={
-          profile.availability ? (
-            <Pill label={profile.availability} color={metricColors.blue.text} bg={metricColors.blue.bg} />
-          ) : (
-            '-'
-          )
+          <Pill
+            label={profile.cas === false ? 'No' : 'Yes'}
+            color={metricColors.blue.text}
+            bg={metricColors.blue.bg}
+          />
         }
       />
       <DetailField label="Certification Date" value={formatDate(profile.cr_date)} />
@@ -585,7 +585,6 @@ export function ProfilePage({ onBack, onOpenMobileMenu }: ProfilePageProps) {
     profile.is_psychologist == null &&
     isBlank(profile.uid) &&
     isBlank(profile.services) &&
-    isBlank(profile.availability) &&
     isBlank(profile.cr_date);
 
   const visibilityEmpty =

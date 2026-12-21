@@ -113,12 +113,12 @@ export function CreateAccountModal({ open, mentors, onClose, onCreated }: Create
         />
         {NEEDS_MENTOR.has(form.role) ? (
           <FormSelect
-            label="Trainer / Mentor"
+            label="Mentored by"
             required
             value={form.mentorId}
             onChange={(mentorId) => setForm((f) => ({ ...f, mentorId }))}
-            placeholder="Select trainer or mentor"
-            options={mentors.filter((m) => m.role === 'Mentor').map((m) => ({ value: String(m.id), label: m.name }))}
+            placeholder="Select mentor"
+            options={mentors.map((m) => ({ value: String(m.id), label: `${m.name} · ${m.role}` }))}
             disabled={busy}
           />
         ) : null}

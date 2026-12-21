@@ -95,6 +95,13 @@ function formatBytes(bytes: number) {
 }
 
 // Older rows still carry the pre-rename statuses.
+/** The server's reason (FastAPI `detail`), or '' when there is none. */
+function apiDetail(err: unknown): string {
+  if (!(err instanceof ApiError) || typeof err.body !== 'object' || err.body === null || !('detail' in err.body)) return '';
+  const { detail } = err.body as { detail: unknown };
+  return typeof detail === 'string' ? detail : '';
+}
+
 const isVerified = (status: string) => status === 'Verified' || status === 'QC checked';
 
 function statusStyles(status: ScanRecordStatus | string) {
@@ -167,6 +174,8 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
   const [referralOptions, setReferralOptions] = useState<TraineeOption[]>([]);
   const [families, setFamilies] = useState<ScanFamily[]>([]);
   const [topUpMessage, setTopUpMessage] = useState<string | null>(null);
+  /** Export refused because the ledger can't cover this report's billing. */
+  const [exportBalanceMessage, setExportBalanceMessage] = useState<string | null>(null);
   /** Ledger that pays for uploads (own for Mentor/MLA; mentor's for Consultant). */
   const [uploadGateBalance, setUploadGateBalance] = useState<number | null>(null);
   const [walletChecked, setWalletChecked] = useState(false);
@@ -517,10 +526,7 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
       setDeclarationOpen(false);
       tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
-      const detail =
-        err instanceof ApiError && typeof err.body === 'object' && err.body !== null && 'detail' in err.body
-          ? String((err.body as { detail: unknown }).detail)
-          : '';
+      const detail = apiDetail(err);
       if (err instanceof ApiError && err.status === 403 && /balance/i.test(detail)) {
         setDeclarationOpen(false);
         setTopUpMessage(detail);
@@ -601,8 +607,12 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
       replaceRecords(records.filter((row) => row.id !== record.id));
       showSuccess(`Scan ${record.scanId} exported to HO.`);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Export failed.';
-      showError(message);
+      const detail = apiDetail(err);
+      if (err instanceof ApiError && err.status === 403 && /balance/i.test(detail)) {
+        setExportBalanceMessage(detail);
+      } else {
+        showError(detail || 'Export failed. Check your connection and try again.');
+      }
     }
   };
 
@@ -623,8 +633,7 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
       setQcRecord(null);
       showSuccess(`${record.scanId} verified.`);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not verify the scan.';
-      showError(message);
+      showError(apiDetail(err) || 'Could not verify the scan.');
     }
   };
 
@@ -1202,6 +1211,12 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
       <TopUpRequiredModal
         message={topUpMessage}
         onClose={() => setTopUpMessage(null)}
+        onTopUp={isTrainee ? undefined : onOpenLedger}
+      />
+      <TopUpRequiredModal
+        message={exportBalanceMessage}
+        subtitle="Your ledger balance is low"
+        onClose={() => setExportBalanceMessage(null)}
         onTopUp={isTrainee ? undefined : onOpenLedger}
       />
     </Wrapper>

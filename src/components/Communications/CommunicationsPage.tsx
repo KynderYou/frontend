@@ -50,6 +50,8 @@ type CommunicationsPageProps = {
   onOpenProfile?: () => void;
   /** Open Sent tab on this notice (from dashboard Reply) */
   initialThreadId?: string | null;
+  /** Start on the Inbox (signed in with unread notices). */
+  openInbox?: boolean;
   onThreadSelect?: (id: string | null) => void;
   /** Current member role — compose/groups only for Admin and Mentor */
   memberRole?: string;
@@ -61,6 +63,7 @@ export function CommunicationsPage({
   onOpenMobileMenu,
   onOpenProfile,
   initialThreadId = null,
+  openInbox = false,
   onThreadSelect,
   memberRole,
 }: CommunicationsPageProps) {
@@ -77,7 +80,7 @@ export function CommunicationsPage({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [tab, setTab] = useState<TabId>(initialThreadId ? 'sent' : canPublish ? 'compose' : 'sent');
+  const [tab, setTab] = useState<TabId>(initialThreadId || openInbox ? 'sent' : canPublish ? 'compose' : 'sent');
   const [selectedId, setSelectedId] = useState<string | null>(initialThreadId);
 
   const [title, setTitle] = useState('');
