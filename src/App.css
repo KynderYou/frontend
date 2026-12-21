@@ -4878,6 +4878,7 @@ div.mentor-picker-row {
 .scans-table td[data-label='Action'],
 .scans-table td[data-label='Export'],
 .scans-table td[data-label='Edit'],
+.scans-table td[data-label='Client Data'],
 .scans-table td[data-label='Delete'],
 .scans-table td[data-label='Reset'],
 .scans-table td[data-label='Disable'],
@@ -9893,4 +9894,14 @@ div.mentor-picker-row {
   margin-top: 4px;
   padding: 3px 10px;
   font-size: 11px;
+}
+
+/* Process list → Edit client data: Reject sits apart on the left, Cancel / Accept on the right. */
+.ho-edit-reject {
+  margin-right: auto;
+  color: var(--color-error, #fa5252);
+}
+
+.ho-edit-reject:hover {
+  color: #e03131;
 }

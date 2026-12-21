@@ -326,8 +326,29 @@ export type HoScanActionPayload = {
   lfo?: number;
   fingers?: ScanFinger[];
   reason?: string;
-  name?: string;
-  mrp?: string;
+  /** Process list Edit: changed upload details, and the CW tick. */
+  details?: MlaScanUpdatePayload;
+  cw?: boolean;
+};
+
+/** GET /api/scans/ho/{id}/edit — upload details plus the uploader's own choices. */
+export type HoScanEditApi = {
+  scan_code: string;
+  scan_by: string;
+  client_type: string;
+  name: string;
+  age: string;
+  gender: string;
+  referred_by: string;
+  referrer_id: number | null;
+  mrp: string;
+  hide_price: boolean;
+  cw: boolean;
+  report_prices: number[];
+  report_price_typed: boolean;
+  can_hide_price: boolean;
+  hide_referred_by: boolean;
+  referral_options: { id: number; name: string }[];
 };
 
 export type CommMemberApi = {

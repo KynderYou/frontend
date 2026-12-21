@@ -4,6 +4,7 @@ import { isApiError } from '../errors';
 import type {
   HoScan,
   HoScanActionPayload,
+  HoScanEditApi,
   HoScanDetail,
   MlaScan,
   MlaScanUpdatePayload,
@@ -177,6 +178,10 @@ export async function uploadHoScanReport(scanId: number, file: File): Promise<Ho
 }
 
 /** POST /api/scans/ho/{id}/action */
+export async function getHoScanEdit(scanId: number): Promise<HoScanEditApi> {
+  return apiClient<HoScanEditApi>(`/api/scans/ho/${scanId}/edit`);
+}
+
 export async function hoScanAction(scanId: number, body: HoScanActionPayload): Promise<HoScan | null> {
   try {
     return await apiClient<HoScan>(`/api/scans/ho/${scanId}/action`, { method: 'POST', body });

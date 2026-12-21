@@ -664,6 +664,7 @@ export function ScansHoPage({
                   {showImages ? <th className="col-center">Images</th> : null}
                   {showProcessedBy ? <th>Processed By</th> : null}
                   {showFlagColumn ? <th className="col-center">Flag</th> : null}
+                  {activeSection === 'process' ? <th className="col-center">Client Data</th> : null}
                   <th className="col-center">Status</th>
                   {activeSection === 'preprocess' ? <th className="col-center">Skip</th> : null}
                   {activeSection === 'download' ? (
@@ -762,6 +763,23 @@ export function ScansHoPage({
                           )}
                         </td>
                       ) : null}
+                      {activeSection === 'process' ? (
+                        <td data-label="Client Data" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            className="scans-action-btn"
+                            disabled={acting || !canOpenFingerprint}
+                            title={
+                              canOpenFingerprint
+                                ? 'Fix the upload details, or reject the scan back to the uploader'
+                                : 'Another admin is processing this scan'
+                            }
+                            onClick={() => setEditRow(row)}
+                          >
+                            Edit
+                          </button>
+                        </td>
+                      ) : null}
                       <td data-label="Status">
                         <span
                           className="scans-status-chip"
@@ -770,21 +788,6 @@ export function ScansHoPage({
                         >
                           {row.processPercent != null ? `${row.processPercent}%` : row.status}
                         </span>
-                        {activeSection === 'process' && canOpenFingerprint ? (
-                          <button
-                            type="button"
-                            className="scans-action-btn"
-                            style={{ marginLeft: spacing[2] }}
-                            disabled={acting}
-                            title="Fix the name or report type, or reject the scan"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditRow(row);
-                            }}
-                          >
-                            Edit
-                          </button>
-                        ) : null}
                       </td>
 
                       {activeSection === 'preprocess' ? (
@@ -918,12 +921,12 @@ export function ScansHoPage({
           row={editTarget}
           busy={acting}
           onClose={() => setEditRow(null)}
-          onAccept={(fields) => {
-            if (!fields.name && !fields.mrp) {
+          onAccept={(changes) => {
+            if (!changes.details && changes.cw === undefined) {
               setEditRow(null);
               return;
             }
-            void runAction(editTarget, 'edit', fields, `Scan ${editTarget.scanId} updated.`).then((ok) => {
+            void runAction(editTarget, 'edit', changes, `Scan ${editTarget.scanId} client data updated.`).then((ok) => {
               if (ok) setEditRow(null);
             });
           }}

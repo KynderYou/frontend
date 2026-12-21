@@ -28,7 +28,9 @@ type ScanDetailsFieldsProps = {
   value: ScanDetails;
   onChange: (next: ScanDetails) => void;
   /** The trainees this uploader may pick in Ref by. */
-  referralOptions?: TraineeOption[];
+  referralOptions?: Pick<TraineeOption, 'id' | 'name'>[];
+  /** H.O editing someone else's scan: the uploader's report prices and rights, not the signed-in admin's. */
+  pricing?: { prices: number[]; typed: boolean; canHidePrice: boolean };
   disabled?: boolean;
   className?: string;
   /** Trainee uploads are always referred by the trainee, so the field is hidden. */
@@ -49,6 +51,7 @@ export function ScanDetailsFields({
   className = 'form-grid',
   hideReferredBy = false,
   hideScanId = false,
+  pricing,
   children,
 }: ScanDetailsFieldsProps) {
   const baseOptions = BASE_REFERRED_BY as readonly string[];
@@ -57,9 +60,9 @@ export function ScanDetailsFields({
   const people = referralOptions ?? [];
   const ageInvalid = value.age.trim().length > 0 && !isValidAge(value.age);
   const member = useCurrentMember();
-  const prices = member?.report_prices ?? [];
-  const typedPrice = Boolean(member?.report_price_typed);
-  const canHidePrice = Boolean(member?.can_hide_price);
+  const prices = pricing?.prices ?? member?.report_prices ?? [];
+  const typedPrice = pricing ? pricing.typed : Boolean(member?.report_price_typed);
+  const canHidePrice = pricing ? pricing.canHidePrice : Boolean(member?.can_hide_price);
   // Typed prices are checked once the member leaves the field, not on every keystroke.
   const [priceTouched, setPriceTouched] = useState(false);
   const currentPrice = priceOf(value.mrp);
