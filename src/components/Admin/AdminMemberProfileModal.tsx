@@ -368,13 +368,12 @@ export function AdminMemberProfileModal({
               hideDates
             />
             <div className="admin-form-section">
-              <h3 className="admin-form-section-title">Referral</h3>
-              <p className="admin-form-section-sub">Who introduced this member</p>
+              <h3 className="admin-form-section-title">Intro by</h3>
               <div className="admin-create-grid">
               <label className="form-field">
-                <span className="form-label">Intro by</span>
                 <div className="form-select-wrap">
                   <select
+                    aria-label="Intro by"
                     className="form-input form-select"
                     value={form.introById}
                     onChange={(e) => setForm((current) => ({ ...current, introById: e.target.value }))}
