@@ -986,17 +986,7 @@ export function ProcessScanModal({
                   })
                 }
               >
-                Accept
-              </button>
-              <button
-                type="button"
-                className="scans-action-btn scans-action-danger"
-                onClick={() => {
-                  setRejectReason('');
-                  setPendingConfirm({ kind: 'reject' });
-                }}
-              >
-                Reject
+                Done
               </button>
               {closeButton}
             </>
