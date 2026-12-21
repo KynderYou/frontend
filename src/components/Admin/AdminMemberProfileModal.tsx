@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { registrationReportPath, updateAdminMemberMembership, updateAdminMemberStatus, updateAdminMemberVisibility, resendAdminMemberVerification, uploadMemberReport } from '../../api';
 import { ProtectedFileButton } from '../common/ProtectedFileButton';
 import type { AdminMemberApi } from '../../api/types';
@@ -48,6 +48,8 @@ type AdminMemberProfileModalProps = {
   member: AdminMemberApi | null;
   mentors: MentorOption[];
   admins: MentorOption[];
+  /** Every member, for the Intro by picker. */
+  introOptions?: MentorOption[];
   rightsTiers?: RightsTierOption[];
   onClose: () => void;
   onSaved: (member: AdminMemberApi) => void;
@@ -58,6 +60,7 @@ export function AdminMemberProfileModal({
   member,
   mentors,
   admins,
+  introOptions = [],
   rightsTiers = [],
   onClose,
   onSaved,
@@ -75,6 +78,11 @@ export function AdminMemberProfileModal({
   const [reportId, setReportId] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  // Save sits at the bottom of a long form: bring a validation error into view so Save never looks dead.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [error]);
   const [saving, setSaving] = useState(false);
   const [resending, setResending] = useState(false);
 
@@ -222,7 +230,7 @@ export function AdminMemberProfileModal({
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
             {error ? (
-              <p role="alert" style={{ color: theme.error, fontSize: 13, marginBottom: spacing[3] }}>
+              <p ref={errorRef} role="alert" style={{ color: theme.error, fontSize: 13, marginBottom: spacing[3] }}>
                 {error}
               </p>
             ) : null}
@@ -359,6 +367,31 @@ export function AdminMemberProfileModal({
               mlaTypeRequired={becomingMla}
               hideDates
             />
+            <div className="admin-form-section">
+              <h3 className="admin-form-section-title">Referral</h3>
+              <p className="admin-form-section-sub">Who introduced this member</p>
+              <div className="admin-create-grid">
+              <label className="form-field">
+                <span className="form-label">Intro by</span>
+                <div className="form-select-wrap">
+                  <select
+                    className="form-input form-select"
+                    value={form.introById}
+                    onChange={(e) => setForm((current) => ({ ...current, introById: e.target.value }))}
+                  >
+                    <option value="">None</option>
+                    {introOptions
+                      .filter((option) => option.id !== String(member?.id))
+                      .map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.name} · {option.role}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </label>
+              </div>
+            </div>
             <AdminVisibilityAdminFields
               form={form}
               onChange={(next) => setForm((current) => ({ ...current, ...next }))}

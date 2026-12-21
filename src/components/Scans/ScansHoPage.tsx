@@ -505,9 +505,10 @@ export function ScansHoPage({
     setActing(true);
     try {
       const updated = await uploadHoScanReport(row.numericId, file);
-      const mapped = hoScanListToRecords([updated]);
+      // Show the picked file's own name until reload, so H.O can confirm the right PDF went up.
+      const mapped = hoScanListToRecords([{ ...updated, report_file_name: file.name }]);
       setRecords((prev) => prev.map((item) => (item.numericId === row.numericId ? mapped[0] : item)));
-      showSuccess(`Report uploaded for ${row.scanId}.`);
+      showSuccess(`${file.name} uploaded for ${row.scanId}.`);
     } catch (err) {
       const detail = isApiError(err) ? (err.body as { detail?: unknown } | null)?.detail : null;
       showError(typeof detail === 'string' ? detail : `Could not upload the report for ${row.scanId}.`);
@@ -546,7 +547,7 @@ export function ScansHoPage({
   const rowOffset = (listPagination.page - 1) * listPagination.pageSize;
   const meta = sectionMeta[activeSection];
   const showImages = activeSection !== 'process';
-  const showProcessedBy = activeSection !== 'preprocess';
+  const showProcessedBy = activeSection !== 'preprocess' && activeSection !== 'report';
 
   const showFlagColumn = isAdmin && activeSection === 'review';
 
@@ -815,6 +816,11 @@ export function ScansHoPage({
                             >
                               {row.hasReportFile ? 'Replace PDF' : 'Upload PDF'}
                             </button>
+                            {row.reportFileName ? (
+                              <span className="scans-table-meta" style={{ display: 'block', marginTop: 4, wordBreak: 'break-all' }} title="Uploaded report file">
+                                {row.reportFileName}
+                              </span>
+                            ) : null}
                           </td>
                           <td data-label="Debit" onClick={(e) => e.stopPropagation()}>
                             <button

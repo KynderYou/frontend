@@ -287,6 +287,7 @@ export type HoScan = {
   report_debit_amount?: string | null;
   report_billed?: boolean;
   has_report_file?: boolean;
+  report_file_name?: string;
   upgraded_to_plan?: string | null;
 };
 
@@ -703,6 +704,7 @@ export type AdminMemberApi = {
   op_bal?: number | null;
   mentored_by_id?: number | null;
   mentored_by?: string;
+  intro_by_id?: number | null;
   mrp?: string;
   branding?: string;
   mis_training?: string;
@@ -758,6 +760,8 @@ export type AdminMentorsApi = {
 
 export type AdminMembershipFieldsPayload = {
   mentored_by_id?: number;
+  /** Who introduced them; null clears it. */
+  intro_by_id?: number | null;
   mas_type?: string;
   expiry_date?: string;
   billing?: string;

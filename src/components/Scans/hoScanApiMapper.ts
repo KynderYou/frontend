@@ -32,6 +32,7 @@ export type HoScanRecord = {
   reportDebitAmount?: string;
   reportBilled?: boolean;
   hasReportFile?: boolean;
+  reportFileName?: string;
   /** Package upgraded at the Upload stage — the report must be regenerated on this plan. */
   upgradedToPlan?: string;
 };
@@ -66,6 +67,7 @@ export function hoScanToRecord(scan: HoScan): HoScanRecord {
     reportDebitAmount: scan.report_debit_amount ?? undefined,
     reportBilled: scan.report_billed ?? undefined,
     hasReportFile: scan.has_report_file ?? false,
+    reportFileName: scan.report_file_name ?? '',
     upgradedToPlan: scan.upgraded_to_plan ?? undefined,
   };
 }

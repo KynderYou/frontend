@@ -169,6 +169,7 @@ export function AdminMembersPage({ onOpenMobileMenu, onOpenProfile, onNavigate }
         member={editMember}
         mentors={mentors}
         admins={admins}
+        introOptions={members.map((m) => ({ id: String(m.id), name: m.name, role: m.role }))}
         rightsTiers={rightsTiers}
         onClose={() => setEditMember(null)}
         onSaved={handleProfileSaved}
