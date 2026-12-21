@@ -32,7 +32,6 @@ import {
   formatPrice,
   canDownloadPrice,
   priceOf,
-  memberTypeOf,
   downloadBlockedTitle,
   packageForPlan,
   upgradePricesAbove,
@@ -107,7 +106,6 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   const [deletingRecord, setDeletingRecord] = useState<ReportRecord | null>(null);
   const currentMember = useCurrentMember();
   const isAdminViewer = isAdminRole(currentMember?.role);
-  const viewerType = memberTypeOf(currentMember);
   /** Ledger balance for field members; null for Admin/HO, who have no wallet. */
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [walletChecked, setWalletChecked] = useState(false);
@@ -852,7 +850,6 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
         onClose={() => setUpgradingRecord(null)}
         onConfirm={handleUpgrade}
         onExempt={(record) => void handleExempt(record)}
-        memberType={viewerType}
       />
       <TopUpRequiredModal message={topUpMessage} onClose={() => setTopUpMessage(null)} onTopUp={onOpenLedger} />
       <CabRequestModal

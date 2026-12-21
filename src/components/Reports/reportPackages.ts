@@ -47,11 +47,6 @@ export function memberTypeOf(member: MemberLike): string {
   return menteeType === 'mla' ? (member.mla_type ?? '').trim() : '';
 }
 
-/** Counsellors, Consultants and Life Coaches: upgrading to a Plus report raises CAS. */
-export function isUploadLimitedType(memberType: string): boolean {
-  return memberType === 'Counsellor' || memberType === 'Consultant' || memberType === 'Life Coach';
-}
-
 /** What an upgrade adds to report billing: the uploader's billing % of the price difference. */
 export function upgradeBilledAmount(delta: number, billingPercent: number): number {
   if (delta <= 0 || billingPercent <= 0) return 0;
@@ -73,7 +68,8 @@ export function downloadBlockedTitle(max: number | null | undefined, price: numb
 }
 
 /** Upgrades go to one of these prices (Update 15 Dec 2026). */
-export const UPGRADE_PRICES = [3000, 4000, 5000] as const;
+// ponytail: ₹5,000 upgrade hidden for now (also in the backend's UPGRADE_PRICES).
+export const UPGRADE_PRICES = [3000, 4000] as const;
 
 export function formatPrice(amount: number): string {
   return `₹${amount.toLocaleString('en-IN')}`;

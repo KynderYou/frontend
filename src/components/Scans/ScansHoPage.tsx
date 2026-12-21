@@ -661,7 +661,7 @@ export function ScansHoPage({
                   {showFlagColumn ? <th className="col-center">Flag</th> : null}
                   <th className="col-center">Status</th>
                   {activeSection === 'preprocess' ? <th className="col-center">Skip</th> : null}
-                  {activeSection === 'download' || activeSection === 'review' ? (
+                  {activeSection === 'download' ? (
                     <th className="col-center">Download</th>
                   ) : null}
                   {activeSection === 'report' ? (
@@ -780,7 +780,7 @@ export function ScansHoPage({
                           </button>
                         </td>
                       ) : null}
-                      {activeSection === 'download' || activeSection === 'review' ? (
+                      {activeSection === 'download' ? (
                         <td data-label="Download" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
@@ -790,7 +790,7 @@ export function ScansHoPage({
                           >
                             Download as XL
                           </button>
-                          {showViewData && activeSection === 'download' ? (
+                          {showViewData ? (
                             <button
                               type="button"
                               className="scans-action-btn"

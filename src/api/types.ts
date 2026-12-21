@@ -970,6 +970,8 @@ export type CasRowApi = {
 export type CasStateApi = {
   rows: CasRowApi[];
   can_debit: boolean;
+  /** Mentor or Super Admin: may upload the CAS audio. */
+  can_reply?: boolean;
 };
 
 /** GET /api/communications/{id}/activity — per recipient: seen, replies, poll vote (admins / the sender). */
