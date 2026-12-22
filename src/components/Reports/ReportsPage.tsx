@@ -7,6 +7,7 @@ import {
   getMyReports,
   exemptReport,
   setReportClientPhone,
+  replyCas,
   requestCabInputs,
   upgradeReport,
 } from '../../api';
@@ -111,6 +112,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   const [isMentor, setIsMentor] = useState(false);
   const [isTrainee, setIsTrainee] = useState(false);
   const [requestingCab, setRequestingCab] = useState<ReportRecord | null>(null);
+  const [replyingCas, setReplyingCas] = useState<ReportRecord | null>(null);
   const [topUpMessage, setTopUpMessage] = useState<string | null>(null);
   const [phoneRecord, setPhoneRecord] = useState<ReportRecord | null>(null);
 
@@ -239,13 +241,28 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
     return `Uploaded by ${who}${role}${forTrainee}`;
   };
 
-  /** The MLA asks their mentor for CAS inputs with a voice note, once per scan (also after an automatic CAS). */
+  /** Any uploader asks their mentor (or H.O) for CAS inputs with a voice note, once per scan (also after an automatic CAS). */
   const canRequestCab = (row: ReportRecord) =>
     row.ownerId === memberId &&
     !row.uploadedForTrainee &&
-    Boolean(row.cabEligible) &&
     !row.cabRequestAudioUrl &&
     !row.cabFeedback;
+
+  /** Trainers / Mentors (Mentor role) and admins reply to someone else's CAS request with a voice note. */
+  const canReplyCas = (row: ReportRecord) =>
+    (isAdminViewer || currentMember?.role === 'Mentor') && row.ownerId !== memberId && Boolean(row.cabRequestedAt);
+
+  const handleReplyCas = async (record: ReportRecord, audio: Blob, filename: string) => {
+    try {
+      await replyCas(record.numericId, audio, filename);
+      showSuccess(`CAS reply sent for scan ${record.scanId}.`);
+      void loadReports();
+      return true;
+    } catch (err) {
+      showError(apiErrorDetail(err, 'Could not send the reply. Please try again.'));
+      return false;
+    }
+  };
 
   // Mentors debit requested CAS from the CAS page; here the column only shows its state.
   const cabDisabled = (row: ReportRecord) => !canRequestCab(row);
@@ -267,10 +284,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
     if (canRequestCab(row)) setRequestingCab(row);
   };
 
-  const isOwnNonMlaScan = (row: ReportRecord) => row.ownerId === memberId && !row.cabEligible;
-
   const cabTitle = (row: ReportRecord) => {
-    if (isOwnNonMlaScan(row)) return 'Your own scan · CAS is only for scans your mentees upload';
     if (row.uploadedForTrainee) return 'Uploaded by a consultant · CAS is raised when the X report is upgraded';
     if (canRequestCab(row)) {
       return row.cabRequestedAt
@@ -283,7 +297,6 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   };
 
   const cabLabel = (row: ReportRecord) => {
-    if (isOwnNonMlaScan(row)) return 'Own scan';
     if (row.uploadedForTrainee) return row.cabRequestedAt ? 'Requested ✓' : 'Consultant scan';
     if (canRequestCab(row)) return row.cabRequestedAt ? 'Add voice note' : 'Request';
     if (row.ownerId !== memberId) return row.cabRequestedAt ? 'Requested' : 'Not requested';
@@ -360,12 +373,25 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   };
 
   // Delete Scan left this page (22 Dec 2026); it returns after report upload once the process is streamlined.
-  const casMentorCell = (row: ReportRecord) =>
-    row.casMentorAudioUrl ? (
-      <ProtectedAudio path={row.casMentorAudioUrl} className="mis-cab-audio" />
-    ) : (
-      <span className="reports-cas-reply-label">{row.cabRequestedAt ? 'Awaiting reply' : '—'}</span>
-    );
+  const casMentorCell = (row: ReportRecord) => (
+    <>
+      {row.casMentorAudioUrl ? (
+        <ProtectedAudio path={row.casMentorAudioUrl} className="mis-cab-audio" />
+      ) : canReplyCas(row) ? null : (
+        <span className="reports-cas-reply-label">{row.cabRequestedAt ? 'Awaiting reply' : '—'}</span>
+      )}
+      {canReplyCas(row) ? (
+        <button
+          type="button"
+          className="scans-action-btn reports-action-cab"
+          title="Record or upload the CAS audio"
+          onClick={() => setReplyingCas(row)}
+        >
+          {row.casMentorAudioUrl ? 'Replace CAS audio' : 'Upload CAS'}
+        </button>
+      ) : null}
+    </>
+  );
 
   const renderCard = (row: ReportRecord, index: number) => {
     const chip = reportStatusStyles(row.status);
@@ -826,6 +852,15 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
       <CabRequestModal
         key={requestingCab?.id ?? 'none'}
         record={requestingCab} onClose={() => setRequestingCab(null)} onSend={handleRequestCab} />
+      <CabRequestModal
+        key={`reply-${replyingCas?.id ?? 'none'}`}
+        record={replyingCas}
+        onClose={() => setReplyingCas(null)}
+        onSend={handleReplyCas}
+        title="Reply to CAS"
+        hint="Record or upload your inputs for the mentee."
+        sendLabel="Send reply"
+      />
       <ClientPhoneModal record={phoneRecord} onClose={() => setPhoneRecord(null)} onSave={handleSavePhone} />
       {flagTip.tooltip}
     </section>
