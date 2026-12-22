@@ -338,7 +338,7 @@ export function AdminTopUpsPage({
                         {row.member_name}
                       </div>
                       <div style={{ fontSize: 13, color: theme['text-muted'], marginTop: 2 }}>
-                        {row.amount} · {row.submitted_at}
+                        {row.kind === 'subscription' ? `${row.title} · ` : ''}{row.amount} · {row.submitted_at}
                       </div>
                     </div>
                     <span
@@ -399,10 +399,10 @@ export function AdminTopUpsPage({
                 {isHistory ? null : (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginLeft: 'auto' }}>
                   <button type="button" className="btn-pill-secondary" disabled={acting} onClick={handleDecline} style={{ height: 38 }}>
-                    Reject & reverse
+                    {selected.kind === 'subscription' ? 'Decline' : 'Reject & reverse'}
                   </button>
                   <button type="button" className="btn-pill-primary" disabled={acting} onClick={handleApprove} style={{ height: 38, minWidth: 148 }}>
-                    {acting ? 'Working…' : 'Mark verified'}
+                    {acting ? 'Working…' : selected.kind === 'subscription' ? 'Approve subscription' : 'Mark verified'}
                   </button>
                 </div>
                 )}
@@ -426,7 +426,7 @@ export function AdminTopUpsPage({
                     }}
                   >
                     <div style={{ fontSize: 14, fontWeight: 600, color: theme['text-muted'], textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Amount
+                      {selected.kind === 'subscription' ? selected.title : 'Amount'}
                     </div>
                     <div style={{ marginTop: 8, fontSize: 24, fontWeight: 700, color: theme['text-primary'] }}>{selected.amount}</div>
                   </div>

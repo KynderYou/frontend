@@ -41,6 +41,9 @@ export type AdminTopUpRequest = {
   amount: string;
   submitted_at: string;
   proof_file_id: number | null;
+  /** 'subscription' requests carry their level in the title, e.g. "Subscription · GBP-2000". */
+  kind?: string;
+  title?: string;
   /** History only: Verified / Rejected / Declined, and the admin who did it. */
   status?: string;
   reviewed_by?: string | null;

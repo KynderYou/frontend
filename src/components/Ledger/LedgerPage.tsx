@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { addCompanyEntry, addCompanyFunds, ApiError, creditFunds, getMyLedger, setOpeningBalance, submitLedgerTopUp } from '../../api';
+import { addCompanyEntry, addCompanyFunds, ApiError, creditFunds, getMyLedger, getSubscription, setOpeningBalance, submitLedgerTopUp, submitSubscription } from '../../api';
+import type { SubscriptionState } from '../../api/endpoints/ledger';
 import type { LedgerEntryRow } from '../../api';
 import type { CompanyLedgerEntryApi } from '../../api/types';
 import { colors, metricColors, radius, spacing, typography, type MetricColor } from '../../styles/theme';
@@ -331,6 +332,8 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
   const [loadError, setLoadError] = useState('');
   const [topUpError, setTopUpError] = useState('');
   const [topUpSubmitting, setTopUpSubmitting] = useState(false);
+  // Subscribe: null = closed; the modal opens once the member's subscription state has loaded.
+  const [subscription, setSubscription] = useState<SubscriptionState | null>(null);
   const [data, setData] = useState<Awaited<ReturnType<typeof getMyLedger>> | null>(null);
   const [fundsOpen, setFundsOpen] = useState(false);
   const [creditOpen, setCreditOpen] = useState(false);
@@ -435,6 +438,31 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
       );
     } catch {
       const message = 'Could not submit top up. Check amount and proof, then try again.';
+      setTopUpError(message);
+      showError(message);
+    } finally {
+      setTopUpSubmitting(false);
+    }
+  };
+
+  const openSubscribe = async () => {
+    setTopUpError('');
+    try {
+      setSubscription(await getSubscription());
+    } catch {
+      showError('Could not load your subscription. Try again.');
+    }
+  };
+
+  const handleSubscribe = async (_amount: string, proof: File) => {
+    setTopUpSubmitting(true);
+    setTopUpError('');
+    try {
+      const state = await submitSubscription(proof);
+      setSubscription(null);
+      showSuccess(`${state.pending?.name ?? 'Subscription'} sent. Admin will approve it after checking the payment proof.`);
+    } catch (err) {
+      const message = err instanceof ApiError && err.message ? err.message : 'Could not submit subscription. Try again.';
       setTopUpError(message);
       showError(message);
     } finally {
@@ -579,6 +607,7 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
             </div>
           </div>
           {canTopUp && !viewingName ? (
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn-pill-primary"
@@ -594,6 +623,15 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
               </svg>
               Top up now
             </button>
+            <button
+              type="button"
+              className="btn-pill-secondary"
+              onClick={() => void openSubscribe()}
+              style={{ height: 44, padding: '0 20px', flexShrink: 0 }}
+            >
+              Subscribe
+            </button>
+            </div>
           ) : null}
           {superAdmin && viewingName ? (
             <button
@@ -884,6 +922,16 @@ export function LedgerPage({ onOpenMobileMenu, onOpenProfile }: LedgerPageProps)
         error={topUpError}
         gpayDetails={data?.gpay_details ?? ''}
         paymentQrUrl={data?.payment_qr_url ?? null}
+      />
+      <TopUpModal
+        open={subscription !== null}
+        onClose={() => setSubscription(null)}
+        onSubmit={handleSubscribe}
+        submitting={topUpSubmitting}
+        error={topUpError}
+        gpayDetails={data?.gpay_details ?? ''}
+        paymentQrUrl={data?.payment_qr_url ?? null}
+        subscription={subscription}
       />
       <AddCompanyEntryModal
         key={entryOpen ? `open-${entryKind}` : 'entry-closed'}
