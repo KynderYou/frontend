@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ApiError,
   authorizeReportDownload,
-  deleteReport,
   getMe,
   getMyLedger,
   getMyReports,
@@ -18,12 +17,10 @@ import { negativeBalanceMessage } from '../../utils/negativeBalance';
 import { SkeletonReportsStats, SkeletonTableCard } from '../common/Skeleton';
 import { TablePager } from '../common/TablePager';
 import { useToast } from '../common/ToastProvider';
-import { TrashButton } from '../common/TrashButton';
 import { useClientPagination } from '../../hooks/useClientPagination';
 import { NotificationButton } from '../Layout/NotificationButton';
 import { ProfileAvatarButton } from '../Layout/ProfileAvatarButton';
 import { CabRequestModal } from './CabRequestModal';
-import { DeleteScanModal } from './DeleteScanModal';
 import { downloadReportPdf } from './downloadReportPdf';
 import { applyReportUpdate, reportListToRecords } from './reportApiMapper';
 import { ClientPhoneModal } from './ClientPhoneModal';
@@ -44,6 +41,7 @@ import { initials } from '../../utils/initials';
 import { whatsappUrl } from '../../utils/whatsapp';
 import { isTraineeLogin, useCurrentMember } from '../Auth/MemberContext';
 import { isAdminRole } from '../../utils/roles';
+import { ProtectedAudio } from '../common/ProtectedAudio';
 
 const theme = colors.light;
 const REPORTS_PAGE_SIZE = 12;
@@ -103,7 +101,6 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
   const [upgradingRecord, setUpgradingRecord] = useState<ReportRecord | null>(null);
-  const [deletingRecord, setDeletingRecord] = useState<ReportRecord | null>(null);
   const currentMember = useCurrentMember();
   const isAdminViewer = isAdminRole(currentMember?.role);
   /** Ledger balance for field members; null for Admin/HO, who have no wallet. */
@@ -362,19 +359,13 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
     }
   };
 
-  const handleDelete = async (record: ReportRecord) => {
-    if (submitting) return;
-    setSubmitting(true);
-    try {
-      await deleteReport(record.numericId);
-      setRecords((prev) => prev.filter((row) => row.id !== record.id));
-      showSuccess(`Scan ${record.scanId} and its report were deleted.`);
-    } catch {
-      showError('Delete failed. Please try again.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  // Delete Scan left this page (22 Dec 2026); it returns after report upload once the process is streamlined.
+  const casMentorCell = (row: ReportRecord) =>
+    row.casMentorAudioUrl ? (
+      <ProtectedAudio path={row.casMentorAudioUrl} className="mis-cab-audio" />
+    ) : (
+      <span className="reports-cas-reply-label">{row.cabRequestedAt ? 'Awaiting reply' : '—'}</span>
+    );
 
   const renderCard = (row: ReportRecord, index: number) => {
     const chip = reportStatusStyles(row.status);
@@ -494,22 +485,8 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
               </svg>
               <span className="reports-tool-label">{cabLabel(row)}</span>
             </button>
-            <button
-              type="button"
-              className="reports-tool-btn reports-tool-delete"
-              title={isViewOnlyRow(row) ? viewOnlyTitle : 'Delete scan'}
-              disabled={isViewOnlyRow(row)}
-              onClick={() => setDeletingRecord(row)}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 6h18" />
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                <path d="M10 11v6" />
-                <path d="M14 11v6" />
-              </svg>
-            </button>
           </div>
+          {row.casMentorAudioUrl ? <div className="reports-cas-reply">{casMentorCell(row)}</div> : null}
         </footer>
       </article>
     );
@@ -542,7 +519,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
                 </p>
               </InfoTip>
             </th>
-            <th className="col-center">Delete Scan</th>
+            <th className="col-center">CAS - Mentor</th>
           </tr>
         </thead>
         <tbody>
@@ -641,13 +618,7 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
                     {cabLabel(row)}
                   </button>
                 </td>
-                <td data-label="Delete Scan">
-                  <TrashButton
-                    label={isViewOnlyRow(row) ? viewOnlyTitle : 'Delete scan'}
-                    disabled={isViewOnlyRow(row)}
-                    onClick={() => setDeletingRecord(row)}
-                  />
-                </td>
+                <td data-label="CAS - Mentor">{casMentorCell(row)}</td>
               </tr>
             );
           })}
@@ -855,12 +826,6 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
       <CabRequestModal
         key={requestingCab?.id ?? 'none'}
         record={requestingCab} onClose={() => setRequestingCab(null)} onSend={handleRequestCab} />
-      <DeleteScanModal
-        open={Boolean(deletingRecord)}
-        record={deletingRecord}
-        onClose={() => setDeletingRecord(null)}
-        onConfirm={handleDelete}
-      />
       <ClientPhoneModal record={phoneRecord} onClose={() => setPhoneRecord(null)} onSave={handleSavePhone} />
       {flagTip.tooltip}
     </section>

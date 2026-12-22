@@ -466,6 +466,8 @@ export type ReportRecordApi = {
   flagged_x?: boolean;
   cab_requested_at?: string | null;
   cab_request_audio_url?: string | null;
+  /** The mentor's (or an admin's) CAS voice note back. */
+  cas_mentor_audio_url?: string | null;
   billing_percent?: number;
   /** Consultant / Life Coach must upgrade or exempt this X report before downloading. */
   cas_upgrade_required?: boolean;

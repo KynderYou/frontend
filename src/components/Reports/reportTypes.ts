@@ -37,6 +37,8 @@ export type ReportRecord = {
   cabRequestedAt?: string;
   /** Mentee's recorded voice note asking the mentor for CAS inputs. */
   cabRequestAudioUrl?: string;
+  /** The mentor's (or an admin's) CAS voice note back, played beside Download. */
+  casMentorAudioUrl?: string;
   /** Uploader's billing %, applied to the package price difference on upgrade. */
   billingPercent: number;
   /** X report on a package ≤ ₹2,500: this viewer must upgrade or exempt before downloading. */
