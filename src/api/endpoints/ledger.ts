@@ -45,6 +45,25 @@ export async function submitLedgerTopUp(amount: string, proof: File): Promise<Le
   return apiUpload<LedgerData>('/api/ledger/topup', formData);
 }
 
+export type SubscriptionLevel = { level: number; name: string; amount: string; billing: string };
+export type SubscriptionState = {
+  current: (SubscriptionLevel & { expires_on: string }) | null;
+  next: SubscriptionLevel | null;
+  pending: (SubscriptionLevel & { submitted_on: string }) | null;
+};
+
+/** GET /api/ledger/subscription */
+export async function getSubscription(signal?: AbortSignal): Promise<SubscriptionState> {
+  return apiClient<SubscriptionState>('/api/ledger/subscription', { signal });
+}
+
+/** POST /api/ledger/subscription — the next level's payment proof; an admin approves it */
+export async function submitSubscription(proof: File): Promise<SubscriptionState> {
+  const formData = new FormData();
+  formData.append('proof', proof);
+  return apiUpload<SubscriptionState>('/api/ledger/subscription', formData);
+}
+
 /** POST /api/ledger/credit-funds — Admin / Super Admin credits someone in their network from their own ledger */
 export async function creditFunds(
   memberId: number,

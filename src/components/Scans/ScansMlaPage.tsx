@@ -176,6 +176,8 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
   const [topUpMessage, setTopUpMessage] = useState<string | null>(null);
   /** Export refused because the ledger can't cover this report's billing. */
   const [exportBalanceMessage, setExportBalanceMessage] = useState<string | null>(null);
+  /** The scan whose export is in flight: blocks a second click while the first is on its way. */
+  const [exportingId, setExportingId] = useState<string | null>(null);
   /** Ledger that pays for uploads (own for Mentor/MLA; mentor's for Consultant). */
   const [uploadGateBalance, setUploadGateBalance] = useState<number | null>(null);
   const [walletChecked, setWalletChecked] = useState(false);
@@ -599,9 +601,10 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
   };
 
   const handleExport = async (record: ScanRecord) => {
-    if (!canExport(record)) return;
+    if (!canExport(record) || exportingId) return;
     const scanId = Number(record.id);
     if (Number.isNaN(scanId)) return;
+    setExportingId(record.id);
     try {
       await exportMlaScan(scanId);
       replaceRecords(records.filter((row) => row.id !== record.id));
@@ -610,9 +613,15 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
       const detail = apiDetail(err);
       if (err instanceof ApiError && err.status === 403 && /balance/i.test(detail)) {
         setExportBalanceMessage(detail);
+      } else if (err instanceof ApiError && err.status === 404) {
+        // Already exported (e.g. an earlier click whose reply came late): it has left this list.
+        replaceRecords(records.filter((row) => row.id !== record.id));
+        showSuccess(`Scan ${record.scanId} was already exported to HO.`);
       } else {
         showError(detail || 'Export failed. Check your connection and try again.');
       }
+    } finally {
+      setExportingId(null);
     }
   };
 
@@ -1129,15 +1138,16 @@ export function ScansMlaPage({ embedded = false, onOpenMobileMenu, onOpenProfile
                       <button
                         type="button"
                         className={`scans-action-btn scans-action-export${exportReady ? '' : ' is-disabled'}`}
-                        disabled={!exportReady}
+                        disabled={!exportReady || exportingId !== null}
                         aria-disabled={!exportReady}
+                        aria-busy={exportingId === row.id}
                         title={exportReady ? 'Send to HO process scan' : exportBlockedReason(row)}
                         onClick={() => {
                           if (!exportReady) return;
                           void handleExport(row);
                         }}
                       >
-                        Export
+                        {exportingId === row.id ? 'Exporting…' : 'Export'}
                       </button>
                       ) : null}
                     </td>

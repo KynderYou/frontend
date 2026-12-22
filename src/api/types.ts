@@ -289,6 +289,8 @@ export type HoScan = {
   has_report_file?: boolean;
   report_file_name?: string;
   upgraded_to_plan?: string | null;
+  /** Report stage, not yet billed: the uploader's top-ups awaiting admin verification ("₹2,000"). */
+  pending_topup?: string | null;
 };
 
 export type ScanFinger = {
@@ -464,6 +466,8 @@ export type ReportRecordApi = {
   flagged_x?: boolean;
   cab_requested_at?: string | null;
   cab_request_audio_url?: string | null;
+  /** The mentor's (or an admin's) CAS voice note back. */
+  cas_mentor_audio_url?: string | null;
   billing_percent?: number;
   /** Consultant / Life Coach must upgrade or exempt this X report before downloading. */
   cas_upgrade_required?: boolean;
@@ -992,6 +996,8 @@ export type CasRowApi = {
   mentor_audio_url?: string | null;
   debited?: boolean;
   debit_amount: string;
+  /** This viewer gave the CAS audio reply, so they can claim (debit) it. */
+  can_debit?: boolean;
 };
 
 export type CasStateApi = {

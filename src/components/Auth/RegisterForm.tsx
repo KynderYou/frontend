@@ -112,7 +112,7 @@ export function RegisterForm({ onBack }: RegisterFormProps) {
         </div>
         <p className="auth-status-copy">
           {done === 'registered'
-            ? 'Your registration is successful. We will contact you.'
+            ? 'Your registration is successful. Login credentials will be sent soon to the mail ID registered here.'
             : 'You are already registered with this email or mobile number. Sign in, or contact H.O if you need help.'}
         </p>
         <button type="button" className="auth-submit" onClick={onBack}>
@@ -191,7 +191,6 @@ export function RegisterForm({ onBack }: RegisterFormProps) {
           </div>
         </div>
       </div>
-      <p className="auth-status-copy">You will sign in with this email once H.O approves your registration.</p>
       {error ? (
         <p className="auth-error" role="alert">
           {error}

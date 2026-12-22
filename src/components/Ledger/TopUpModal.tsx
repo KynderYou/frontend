@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { colors, radius, shadow, spacing } from '../../styles/theme';
 import { AuthImage } from '../common/AuthImage';
+import type { SubscriptionState } from '../../api/endpoints/ledger';
 
 const theme = colors.light;
 
@@ -20,9 +21,11 @@ type TopUpModalProps = {
   gpayDetails?: string;
   /** The admin's payment QR, when they added one. */
   paymentQrUrl?: string | null;
+  /** Subscribe mode: pay the next level's fixed price instead of choosing a top-up amount. */
+  subscription?: SubscriptionState | null;
 };
 
-export function TopUpModal({ open, onClose, onSubmit, submitting = false, error = '', gpayDetails = '', paymentQrUrl = null }: TopUpModalProps) {
+export function TopUpModal({ open, onClose, onSubmit, submitting = false, error = '', gpayDetails = '', paymentQrUrl = null, subscription = null }: TopUpModalProps) {
   const [amount, setAmount] = useState('');
   const [proofPreview, setProofPreview] = useState<string | null>(null);
   const [proofName, setProofName] = useState<string | null>(null);
@@ -72,7 +75,10 @@ export function TopUpModal({ open, onClose, onSubmit, submitting = false, error 
     setProofFile(null);
   };
 
-  const canSubmit = Boolean(amount) && Boolean(proofFile) && !submitting;
+  const subscribing = subscription !== null;
+  const canPay = subscribing ? Boolean(subscription.next) && !subscription.pending : true;
+  const canSubmit = (subscribing ? canPay : Boolean(amount)) && Boolean(proofFile) && !submitting;
+  const infoBox = { padding: '12px 14px', borderRadius: radius.lg, background: theme['bg-muted'], fontSize: 14 } as const;
 
   return (
     <div className="modal-overlay" role="presentation" onClick={onClose}>
@@ -87,9 +93,13 @@ export function TopUpModal({ open, onClose, onSubmit, submitting = false, error 
         <div className="modal-header">
           <div>
             <h2 id="topup-title" className="modal-title">
-              Top up
+              {subscribing ? 'Subscribe' : 'Top up'}
             </h2>
-            <p className="modal-subtitle">Choose ₹2,500, ₹5,000 or ₹10,000 and upload a payment proof photo.</p>
+            <p className="modal-subtitle">
+              {subscribing
+                ? 'Each level costs ₹5,000 more than the last and lasts a year.'
+                : 'Choose ₹2,500, ₹5,000 or ₹10,000 and upload a payment proof photo.'}
+            </p>
           </div>
           <button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -99,6 +109,26 @@ export function TopUpModal({ open, onClose, onSubmit, submitting = false, error 
         </div>
 
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: spacing[5] }}>
+          {subscribing ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={infoBox}>
+                {subscription.current
+                  ? `Current: ${subscription.current.name} · billing ${subscription.current.billing} · valid till ${subscription.current.expires_on}`
+                  : 'No subscription yet.'}
+              </div>
+              {subscription.pending ? (
+                <div style={{ ...infoBox, color: theme.warning }}>
+                  {subscription.pending.name} ({subscription.pending.amount}) sent on {subscription.pending.submitted_on} · waiting for admin approval.
+                </div>
+              ) : subscription.next ? (
+                <div style={{ ...infoBox, color: theme['text-primary'], fontWeight: 600 }}>
+                  Next: {subscription.next.name} · {subscription.next.amount} · billing {subscription.next.billing}
+                </div>
+              ) : (
+                <div style={infoBox}>You are on the highest level.</div>
+              )}
+            </div>
+          ) : (
           <fieldset className="form-field" style={{ border: 'none', margin: 0, padding: 0 }}>
             <legend className="form-label">Top-up amount</legend>
             <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
@@ -119,7 +149,10 @@ export function TopUpModal({ open, onClose, onSubmit, submitting = false, error 
               })}
             </div>
           </fieldset>
+          )}
 
+          {canPay ? (
+          <>
           <div className="form-field">
             <span className="form-label">Pay by Bank/UPI</span>
             {paymentQrUrl ? (
@@ -184,6 +217,8 @@ export function TopUpModal({ open, onClose, onSubmit, submitting = false, error 
               </button>
             )}
           </div>
+          </>
+          ) : null}
 
           {error ? (
             <p role="alert" style={{ margin: 0, color: theme.error, fontSize: 13 }}>
@@ -201,11 +236,11 @@ export function TopUpModal({ open, onClose, onSubmit, submitting = false, error 
             className="btn-pill-primary"
             disabled={!canSubmit}
             onClick={() => {
-              if (!proofFile || !amount || !onSubmit) return;
+              if (!proofFile || !canSubmit || !onSubmit) return;
               void onSubmit(amount, proofFile);
             }}
           >
-            {submitting ? 'Submitting…' : 'Submit top-up'}
+            {submitting ? 'Submitting…' : subscribing ? 'Submit subscription' : 'Submit top-up'}
           </button>
         </div>
       </div>

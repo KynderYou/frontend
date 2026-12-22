@@ -207,6 +207,12 @@ function HoDebitScanModal({
               <strong>{record.cost}</strong>.
             </p>
           )}
+          {!headOffice && record.pendingTopup ? (
+            <p className="reports-delete-warning" role="alert" style={{ color: theme.error }}>
+              <strong>{record.scanBy}</strong> has a top-up of <strong>{record.pendingTopup}</strong> that is not
+              verified yet. Verify it in Top-ups before debiting, or the report download stays on hold.
+            </p>
+          ) : null}
         </div>
 
         <div className="modal-footer">
