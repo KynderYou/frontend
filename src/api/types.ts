@@ -289,6 +289,8 @@ export type HoScan = {
   has_report_file?: boolean;
   report_file_name?: string;
   upgraded_to_plan?: string | null;
+  /** Report stage, not yet billed: the uploader's top-ups awaiting admin verification ("₹2,000"). */
+  pending_topup?: string | null;
 };
 
 export type ScanFinger = {

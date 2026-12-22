@@ -35,6 +35,7 @@ export type HoScanRecord = {
   reportFileName?: string;
   /** Package upgraded at the Upload stage — the report must be regenerated on this plan. */
   upgradedToPlan?: string;
+  pendingTopup?: string;
 };
 
 export function hoScanToRecord(scan: HoScan): HoScanRecord {
@@ -69,6 +70,7 @@ export function hoScanToRecord(scan: HoScan): HoScanRecord {
     hasReportFile: scan.has_report_file ?? false,
     reportFileName: scan.report_file_name ?? '',
     upgradedToPlan: scan.upgraded_to_plan ?? undefined,
+    pendingTopup: scan.pending_topup ?? undefined,
   };
 }
 
