@@ -187,6 +187,7 @@ const SECTORS: Record<string, CompanySector> = {
   ...COMPANY_SECTORS,
   report_debit: { ...COMPANY_SECTORS.report_billing, tone: 'green', greenDebit: true },
   cab_credit: COMPANY_SECTORS.cab_payout,
+  cas_credit: COMPANY_SECTORS.cab_payout,
   wallet_transfer: { ...COMPANY_SECTORS.funds, label: 'From My Wallet', fallbackDetail: 'Moved in from My Wallet' },
   fund_credit: { ...COMPANY_SECTORS.funds, label: 'Fund credit' },
   fund_payout: { ...COMPANY_SECTORS.manual_expense, label: 'Fund credit' },

@@ -996,6 +996,8 @@ export type CasRowApi = {
   mentor_audio_url?: string | null;
   debited?: boolean;
   debit_amount: string;
+  /** This viewer gave the CAS audio reply, so they can claim (debit) it. */
+  can_debit?: boolean;
 };
 
 export type CasStateApi = {

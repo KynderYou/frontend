@@ -300,7 +300,7 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
                         </div>
                       </td>
                       <td data-label="Debit" className="col-center">
-                        {canDebit ? (
+                        {canDebit && row.can_debit ? (
                           <button
                             type="button"
                             className="scans-action-btn scans-action-export"
@@ -351,8 +351,8 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
       >
         {debitRow ? (
           <>
-            <strong>{debitRow.debit_amount}</strong> will be debited from head office and credited to your My Wallet. The
-            request then leaves this page.
+            <strong>{debitRow.debit_amount}</strong> will be debited from head office and credited to{' '}
+            {isAdmin ? 'your ledger' : 'your My Wallet'}. The request then leaves this page.
           </>
         ) : null}
       </ConfirmModal>
