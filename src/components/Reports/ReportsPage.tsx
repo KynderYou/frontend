@@ -376,7 +376,11 @@ export function ReportsPage({ onOpenMobileMenu, onOpenProfile, openCabForScan, o
   const casMentorCell = (row: ReportRecord) => (
     <>
       {row.casMentorAudioUrl ? (
-        <ProtectedAudio path={row.casMentorAudioUrl} className="mis-cab-audio" />
+        <ProtectedAudio
+          path={row.casMentorAudioUrl}
+          className="mis-cab-audio"
+          downloadName={isAdminViewer ? `${row.scanId}-cas-inputs` : undefined}
+        />
       ) : canReplyCas(row) ? null : (
         <span className="reports-cas-reply-label">{row.cabRequestedAt ? 'Awaiting reply' : '—'}</span>
       )}

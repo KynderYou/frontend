@@ -10,6 +10,8 @@ import { SkeletonCabPage } from '../common/Skeleton';
 import { TablePager } from '../common/TablePager';
 import { useToast } from '../common/ToastProvider';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import { useCurrentMember } from '../Auth/MemberContext';
+import { isAdminRole } from '../../utils/roles';
 import { useProtectedFile } from '../../hooks/useProtectedFile';
 import { NotificationButton } from '../Layout/NotificationButton';
 import { ProfileAvatarButton } from '../Layout/ProfileAvatarButton';
@@ -45,6 +47,7 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
   const { showSuccess, showError } = useToast();
   const [rows, setRows] = useState<CasRowApi[]>([]);
   const [canDebit, setCanDebit] = useState(false);
+  const isAdmin = isAdminRole(useCurrentMember()?.role);
   const [canReply, setCanReply] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -263,7 +266,11 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
                       </td>
                       <td data-label="CAS Audio (mentees)">
                         {row.audio_url ? (
-                          <ProtectedAudio path={row.audio_url} className="mis-cab-audio" />
+                          <ProtectedAudio
+                            path={row.audio_url}
+                            className="mis-cab-audio"
+                            downloadName={isAdmin ? `${row.scan_code}-cas-request` : undefined}
+                          />
                         ) : (
                           <span className="mis-cab-meta">No voice note</span>
                         )}
@@ -271,7 +278,11 @@ export function MisCabPage({ onOpenMobileMenu, onOpenProfile, initialScanCode, o
                       <td data-label="Mentor reply">
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
                           {row.mentor_audio_url ? (
-                            <ProtectedAudio path={row.mentor_audio_url} className="mis-cab-audio" />
+                            <ProtectedAudio
+                              path={row.mentor_audio_url}
+                              className="mis-cab-audio"
+                              downloadName={isAdmin ? `${row.scan_code}-cas-inputs` : undefined}
+                            />
                           ) : canReply ? null : (
                             <span className="mis-cab-meta">Awaiting CAS</span>
                           )}

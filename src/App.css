@@ -7374,6 +7374,23 @@ td[data-label="CAS - Mentor"] {
   color: #868e96;
 }
 
+.protected-audio-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.protected-audio-download {
+  font-size: 12px;
+  font-weight: 600;
+  color: #e64980;
+  text-decoration: none;
+}
+
+.protected-audio-download:hover {
+  text-decoration: underline;
+}
+
 .protected-audio.is-loading,
 .mis-cab-audio.is-loading {
   border-radius: 999px;
