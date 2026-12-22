@@ -193,6 +193,8 @@ const SECTORS: Record<string, CompanySector> = {
   fund_credit: { ...COMPANY_SECTORS.funds, label: 'Fund credit' },
   fund_payout: { ...COMPANY_SECTORS.manual_expense, label: 'Fund credit' },
   fund_received: { ...COMPANY_SECTORS.funds, label: 'Fund credit' },
+  subscription: { ...COMPANY_SECTORS.funds, label: 'Subscription' },
+  subscription_commission: { ...COMPANY_SECTORS.funds, label: 'Subscription commission' },
   wallet_funding: { ...COMPANY_SECTORS.manual_expense, label: 'Wallet credit' },
   receipt: COMPANY_SECTORS.manual_receipt,
   billing: { ...COMPANY_SECTORS.manual_expense, label: 'Billing' },
